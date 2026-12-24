@@ -1,0 +1,9 @@
+document,page,line,handwritten,name,strength,frequency,duration,action
+sample-1-clean.png,1,1,no,Zyntrol,500 mg,1-0-1,5 days,take
+sample-1-clean.png,1,2,no,Brolax,40 mg,1-0-0,14 days,take
+sample-1-clean.png,1,3,no,Quorvex,250 mg/5 ml,TDS,5 days,take
+sample-2-traps.png,1,1,no,Mervatal,10 mg,once a week,3 months,take
+sample-2-traps.png,1,2,no,Telbrin H,40/12.5,1-0-0,continue,take
+sample-2-traps.png,1,3,no,Zyntrol,500 mg,1-0-1,,stop
+sample-2-traps.png,1,4,no,UNCLEAR,25 mg,0-0-1,10 days,take
+sample-2-traps.png,1,5,no,Dolfexa,650 mg,SOS,,take

@@ -1,0 +1,27 @@
+[project]
+name = "medbot"
+version = "0.1.0"
+description = "Personal medical records, step 1: prescriptions"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "anthropic>=2.25,<3",
+    "fastapi>=0.168,<1",
+    "jinja2>=3.1,<4",
+    "pillow>=13,<14",
+    "python-multipart>=0.0.37",
+    "uvicorn>=0.58,<1",
+]
+
+[project.scripts]
+medbot = "medbot.cli:main"
+
+[dependency-groups]
+dev = ["httpx>=0.29", "pytest>=9.2,<10"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --tb=short"

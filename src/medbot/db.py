@@ -42,7 +42,7 @@ def read_rows(conn: sqlite3.Connection) -> tuple[list[ReadRow], set[str]]:
         for m in medicines(conn, document["extraction_id"]):
             rows.append(ReadRow(
                 document["original_name"], m["source_page"], m["line"], m["name"], m["strength"],
-                m["frequency"], m["duration"], m["action"], bool(m["flagged"]),
+                m["frequency"], m["duration"], m["instructions"], m["action"], bool(m["flagged"]),
             ))
     return rows, set(names)
 
@@ -172,25 +172,26 @@ def save_typed(conn, document_id: int, medicine_id: int, typed: dict) -> None:
     with conn:
         conn.execute(
             "INSERT INTO reviews (document_id, medicine_id, typed_name, typed_strength, typed_frequency, "
-            "typed_duration, typed_action, typed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "typed_duration, typed_instructions, typed_action, typed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (document_id, medicine_id, typed["name"], typed["strength"], typed["frequency"],
-             typed["duration"], typed["action"], _now()),
+             typed["duration"], typed["instructions"], typed["action"], _now()),
         )
 
 
 def decide(conn, document_id: int, medicine_id: int | None, decision: str, values: dict | None = None) -> None:
     values = values or {}
-    row = [values.get(k) for k in ("name", "strength", "frequency", "duration", "action")]
+    row = [values.get(k) for k in ("name", "strength", "frequency", "duration", "instructions", "action")]
     with conn:
         updated = medicine_id is not None and conn.execute(
-            "UPDATE reviews SET decision = ?, name = ?, strength = ?, frequency = ?, duration = ?, action = ?, "
+            "UPDATE reviews SET decision = ?, name = ?, strength = ?, frequency = ?, duration = ?, instructions = ?, "
+            "action = ?, "
             "decided_at = ? WHERE medicine_id = ?",
             (decision, *row, _now(), medicine_id),
         ).rowcount
         if not updated:
             conn.execute(
                 "INSERT INTO reviews (document_id, medicine_id, decision, name, strength, frequency, duration, "
-                "action, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "instructions, action, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (document_id, medicine_id, decision, *row, _now()),
             )
 

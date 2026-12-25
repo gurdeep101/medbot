@@ -12,7 +12,7 @@ A personal medical records app for one family. Step 1 reads prescriptions, a per
 6. **Medical files stay in `~/medbot-data`.** Never open, list, copy or print anything in that folder. Never put real names, medicines or files in code, tests, logs, commits or chat. If you need an example, make one up.
 7. **Only the Claude API receives a page.** No other network calls, analytics, CDNs or web fonts.
 8. **Laptop only.** Bind to 127.0.0.1. Do not build login or hosting.
-9. **The target for silent errors is zero** in name, strength, frequency and action, and for missed medicines. See `specs/error-report.md`.
+9. **The target for silent errors is zero** in name, strength, frequency, instructions and action, and for missed medicines. See `specs/error-report.md`.
 
 ## Commands
 

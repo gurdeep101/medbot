@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-UnclearField = Literal["name", "strength", "frequency", "duration"]
+UnclearField = Literal["name", "strength", "frequency", "duration", "instructions"]
 
 
 class ReadMedicine(BaseModel):

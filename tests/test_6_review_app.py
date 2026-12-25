@@ -14,7 +14,7 @@ from medbot.extraction import ExtractionFailed, ExtractionResult
 
 CLEAN = medicine()
 FLAGGED = medicine(name="Brolax", strength="40", frequency="0-0-1", times_per_day=1, duration="7 days", line=2)
-TYPED = dict(name="brolax", strength="40", frequency="0-0-1", duration="7 days", action="take")
+TYPED = dict(name="brolax", strength="40", frequency="0-0-1", duration="7 days", instructions="after food", action="take")
 
 
 class Reader:
@@ -143,7 +143,7 @@ def test_both_unclear_is_kept_as_unclear(open_app):
 def test_stopped_medicine_is_shown_as_stopped(open_app):
     b = open_app(medicine(action="stop"), count=1)
     [(e, _)] = b.entries()
-    b.post(e, "type", name="Zyntrol", strength="500 mg", frequency="1-0-1", duration="5 days", action="stop")
+    b.post(e, "type", name="Zyntrol", strength="500 mg", frequency="1-0-1", duration="5 days", instructions="after food", action="stop")
     b.finish()
     assert re.search(r'data-action="stop"', b.medicines())
 
@@ -151,7 +151,7 @@ def test_stopped_medicine_is_shown_as_stopped(open_app):
 def test_correct_a_clean_entry(open_app):
     b = open_app(CLEAN, count=1)
     [(e, _)] = b.entries()
-    b.post(e, "save", name="Zyntrol", strength="250 mg", frequency="1-0-1", duration="5 days", action="take")
+    b.post(e, "save", name="Zyntrol", strength="250 mg", frequency="1-0-1", duration="5 days", instructions="after food", action="take")
     b.finish()
     assert "250 mg" in b.medicines() and "500 mg" not in b.medicines()
 
@@ -159,7 +159,7 @@ def test_correct_a_clean_entry(open_app):
 def test_name_is_required(open_app):
     b = open_app(CLEAN, count=1)
     [(e, _)] = b.entries()
-    assert b.post(e, "save", name=" ", strength="", frequency="", duration="", action="take").status_code == 400
+    assert b.post(e, "save", name=" ", strength="", frequency="", duration="", instructions="after food", action="take").status_code == 400
 
 
 def test_missed_medicine_blocks_finish_until_added(open_app):
@@ -254,7 +254,7 @@ def test_other_host_names_are_refused(open_app):
 def test_report_uses_the_reading_and_not_the_correction(open_app):
     b = open_app(CLEAN, FLAGGED, count=2)
     first = b.entries()[0][0]
-    b.post(first, "save", name="Changed", strength="1 mg", frequency="OD", duration="", action="take")
+    b.post(first, "save", name="Changed", strength="1 mg", frequency="OD", duration="", instructions="after food", action="take")
     rows, documents = read_rows(connect(b.data_dir))
     assert documents == {"a.jpg"}
     assert [(r.name, r.flagged) for r in rows] == [("Zyntrol", False), ("Brolax", True)]
@@ -285,3 +285,20 @@ def test_a_post_from_the_app_itself_is_accepted(tmp_path):
     r = b.http.post("/documents", files={"file": ("a.jpg", image_bytes())}, headers={"origin": "http://127.0.0.1"})
     assert r.status_code == 200
     assert r.headers["x-frame-options"] == "SAMEORIGIN"
+
+
+def test_a_confirmed_instruction_is_listed(open_app):
+    b = open_app(CLEAN, count=1)
+    [(e, _)] = b.entries()
+    assert "after food" in b.page()
+    b.post(e, "accept")
+    b.finish()
+    assert "after food" in b.medicines()
+
+
+def test_an_unclear_instruction_is_hidden_until_typed(open_app):
+    hidden = medicine(instructions="before breakfast", unclear_fields=["instructions"])
+    b = open_app(hidden, count=1)
+    [(_, state)] = b.entries()
+    assert state == "needs_typing"
+    assert "before breakfast" not in b.page()

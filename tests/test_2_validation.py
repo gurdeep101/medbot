@@ -131,3 +131,18 @@ def test_one_part_of_a_combination_is_flagged(field, value, line_text):
 
 def test_a_slash_in_front_of_a_name_is_not_a_combination():
     assert codes(medicine(line_text="T/Zyntrol 500 mg 1-0-1 5 days")) == [set()]
+
+
+def test_an_unclear_instruction_is_blanked_and_flagged():
+    after = blank_unclear(prescription(medicine(unclear_fields=["instructions"])))
+    assert after.medicines[0].instructions is None
+    assert codes(after.medicines[0]) == [{("instructions", "unclear")}]
+
+
+def test_an_instruction_must_be_in_the_line():
+    changes = {"instructions": "before food", "line_text": "Tab Zyntrol 500 mg 1-0-1 5 days after food"}
+    assert codes(medicine(**changes)) == [{("instructions", "not_in_line")}]
+
+
+def test_a_missing_instruction_is_not_flagged():
+    assert codes(medicine(instructions=None)) == [set()]

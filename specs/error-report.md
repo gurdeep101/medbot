@@ -11,7 +11,7 @@ Compares the **original reading** with the labels. Corrections made in review do
 | document | exact file name as uploaded. Two documents must not share a name: stop with a clear message if they do. |
 | page, line | numbers from 1. Line counts the medicines on the page, not the lines of text. |
 | handwritten | yes or no |
-| name, strength, frequency, duration | exactly as written. Blank = not written. `UNCLEAR` = you cannot read it. Name is required. |
+| name, strength, frequency, duration, instructions | exactly as written. Blank = not written. `UNCLEAR` = you cannot read it. Name is required. |
 | action | take (default) or stop |
 
 A bad row raises `ValueError` with the row number, where the header is row 1. A typo in `handwritten` or `action` is a bad row, and so is a second row with the same document, page and line. Accept the byte mark that Excel adds.
@@ -26,7 +26,7 @@ A file that was read but has no label is left out of all counts.
 
 A label left over is a **missed** medicine. A reading left over is an **extra** one.
 
-## Counting, for each of name, strength, frequency, duration and action
+## Counting, for each of name, strength, frequency, duration, instructions and action
 
 A value is right if `same_value` says it matches the label, as on the review page: `500mg` matches `500 MG` and `BD` matches `twice a day`, but `BD` does not match `1-0-1`.
 

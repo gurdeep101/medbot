@@ -22,7 +22,8 @@ from medbot.prompt import PROMPT_VERSION
 
 Extractor = Callable[[bytes, str], ExtractionResult]
 
-FIELDS = ("name", "strength", "frequency", "duration", "action")
+FIELDS = ("name", "strength", "frequency", "duration", "instructions", "action")
+LABELS = {"instructions": "when / how to take", "action": "take or stop"}
 ACTIONS = ("take", "stop", "unclear")
 MAX_COUNT = 999
 
@@ -50,9 +51,10 @@ def _state(medicine, review) -> str:
     return "needs_typing" if medicine["flagged"] else "ready"
 
 
-def _values(name: str, strength: str, frequency: str, duration: str, action: str) -> dict:
+def _values(name: str, strength: str, frequency: str, duration: str, instructions: str, action: str) -> dict:
     """What a person typed. Blank means not written; "unclear" means written but unreadable."""
-    values = {"name": name, "strength": strength, "frequency": frequency, "duration": duration}
+    values = {"name": name, "strength": strength, "frequency": frequency, "duration": duration,
+              "instructions": instructions}
     for field, text in values.items():
         text = text.strip()
         values[field] = "unclear" if text.lower() == "unclear" else text or None
@@ -65,9 +67,9 @@ def _values(name: str, strength: str, frequency: str, duration: str, action: str
 
 def _typed_form(
     name: str = Form(""), strength: str = Form(""), frequency: str = Form(""),
-    duration: str = Form(""), action: str = Form(""),
-) -> tuple[str, str, str, str, str]:
-    return name, strength, frequency, duration, action
+    duration: str = Form(""), instructions: str = Form(""), action: str = Form(""),
+) -> tuple[str, str, str, str, str, str]:
+    return name, strength, frequency, duration, instructions, action
 
 
 def _count(text: str) -> int:
@@ -208,7 +210,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
     def review_page(request: Request, document_id: int, conn=Depends(connection)):
         document = found(conn, document_id)
         extraction = db.successful_extraction(conn, document_id)
-        context = {"document": document, "failed": extraction is None, "fields": FIELDS}
+        context = {"document": document, "failed": extraction is None, "fields": FIELDS, "labels": LABELS}
         if extraction is not None and document["medicine_count"] is not None:
             entries = [entry(conn, m) for m in db.medicines(conn, extraction["id"])]
             reading = db.json_reading(extraction)

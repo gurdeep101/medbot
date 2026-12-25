@@ -57,12 +57,12 @@
       <p class="warning">What you typed differs from the reading. Look at the page again.</p>
       <table>
         <tr><th></th><th>You typed</th><th>Reading</th></tr>
-        {% for f in fields %}<tr><th>{{ f }}</th><td>{{ e.typed[f] or "" }}</td><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}
+        {% for f in fields %}<tr><th>{{ labels.get(f, f) }}</th><td>{{ e.typed[f] or "" }}</td><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}
       </table>
       <p>Line as copied: {{ e.line_text }}</p>
       <form method="post" action="/entries/{{ e.id }}/save">{{ inputs(e.typed) }}<button>Save</button></form>
     {% elif e.state == "ready" %}
-      <table>{% for f in fields %}<tr><th>{{ f }}</th><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}</table>
+      <table>{% for f in fields %}<tr><th>{{ labels.get(f, f) }}</th><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}</table>
       <p>Line as copied: {{ e.line_text }}</p>
       <form method="post" action="/entries/{{ e.id }}/accept"><button>This matches the page</button></form>
       <details><summary>Correct it</summary>
@@ -71,7 +71,7 @@
     {% elif e.decision == "rejected" %}
       <p>Rejected.</p>
     {% else %}
-      <table>{% for f in fields %}<tr><th>{{ f }}</th><td>{{ e["values"][f] or "" }}</td></tr>{% endfor %}</table>
+      <table>{% for f in fields %}<tr><th>{{ labels.get(f, f) }}</th><td>{{ e["values"][f] or "" }}</td></tr>{% endfor %}</table>
       <p>Done.</p>
     {% endif %}
     {% if e.state != "done" %}
@@ -83,7 +83,7 @@
   {% for row in added %}
   <div class="entry">
     <h3>Added by you</h3>
-    <table>{% for f in fields %}<tr><th>{{ f }}</th><td>{{ row[f] or "" }}</td></tr>{% endfor %}</table>
+    <table>{% for f in fields %}<tr><th>{{ labels.get(f, f) }}</th><td>{{ row[f] or "" }}</td></tr>{% endfor %}</table>
   </div>
   {% endfor %}
 

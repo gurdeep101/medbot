@@ -71,6 +71,7 @@ CREATE TABLE reviews (
     typed_strength  TEXT,
     typed_frequency TEXT,
     typed_duration  TEXT,
+    typed_instructions TEXT,
     typed_action    TEXT,
     typed_at        TEXT,
     decision        TEXT CHECK (decision IN ('confirmed', 'corrected', 'rejected', 'added')),
@@ -78,6 +79,7 @@ CREATE TABLE reviews (
     strength        TEXT,
     frequency       TEXT,
     duration        TEXT,
+    instructions    TEXT,
     action          TEXT CHECK (action IN ('take', 'stop', 'unclear')),
     decided_at      TEXT,
     CHECK (decision IS NULL OR decision = 'rejected' OR (name IS NOT NULL AND name <> '')),
@@ -87,7 +89,7 @@ CREATE TABLE reviews (
 -- The only source for any list or summary.
 CREATE VIEW confirmed_medicines AS
 SELECT r.id AS review_id, d.person_id, d.id AS document_id, d.document_date,
-       r.name, r.strength, r.frequency, r.duration, r.action, m.source_page, r.decision
+       r.name, r.strength, r.frequency, r.duration, r.instructions, r.action, m.source_page, r.decision
 FROM reviews r
 JOIN documents d ON d.id = r.document_id
 LEFT JOIN extracted_medicines m ON m.id = r.medicine_id

@@ -3,7 +3,8 @@
 <label>Strength <input name="strength" value="{{ values.get('strength') or '' }}" placeholder="such as 500 mg"></label>
 <label>Frequency <input name="frequency" value="{{ values.get('frequency') or '' }}" placeholder="such as 1-0-1"></label>
 <label>Duration <input name="duration" value="{{ values.get('duration') or '' }}" placeholder="such as 5 days"></label>
-<label>Action <select name="action" required>
+<label>When / how to take <input name="instructions" value="{{ values.get('instructions') or '' }}" placeholder="such as after food"></label>
+<label>Take or stop <select name="action" required>
   <option value="">choose</option>
   {% for a in ["take", "stop", "unclear"] %}
   <option value="{{ a }}" {% if values.get('action') == a %}selected{% endif %}>{{ a }}</option>

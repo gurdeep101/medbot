@@ -18,8 +18,10 @@ def medicine(**changes) -> ReadMedicine:
         duration="5 days", instructions="after food", action="take", unclear_fields=[],
     )
     values.update(changes)
+    if "line_text" in changes and "instructions" not in changes:
+        values["instructions"] = None
     if "line_text" not in changes:
-        written = [values["form"], values["name"], values["strength"], values["frequency"], values["duration"]]
+        written = [values["form"], values["name"], values["strength"], values["frequency"], values["duration"], values["instructions"]]
         values["line_text"] = " ".join(v for v in written if v) or "[?]"
     return ReadMedicine(**values)
 

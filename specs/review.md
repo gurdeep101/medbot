@@ -25,9 +25,11 @@ A count that could be lowered quietly would hide a missed medicine. To change it
 | `ready` (no flag) | the reading | accept, save a correction, reject |
 | `done` | the final values | nothing |
 
-After typing, compare all five fields with `same_value`. If all match, the entry is confirmed. If not, it is `disagreed`. Typing happens once: after the reading was shown, it is no longer blind.
+After typing, compare all six fields with `same_value`. If all match, the entry is confirmed. If not, it is `disagreed`. Typing happens once: after the reading was shown, it is no longer blind.
 
 A blank field means "not written". The word `unclear` means "written, but I cannot read it". A field in `unclear_fields` counts as `unclear` in the comparison. A confirmed value can be `unclear`, and `/medicines` then shows "unclear: ask the doctor or pharmacist".
+
+On screen `instructions` is called "when / how to take" and `action` "take or stop". Instructions are compared as text, ignoring case and extra spaces.
 
 Examples in form hints must be fixed text, never taken from the reading.
 
@@ -42,9 +44,9 @@ Examples in form hints must be fixed text, never taken from the reading.
 | `POST /documents/{id}/basics` | `medicine_count`, `date` | 400 if invalid, 409 if it changes a count already sent |
 | `POST /documents/{id}/recount` | `medicine_count` | the "I miscounted" step: 400 if invalid, 409 before `basics` |
 | `POST /documents/{id}/extract` | | repeat a failed reading, 409 if already read |
-| `POST /documents/{id}/entries` | the five fields | add a medicine that the reading missed |
+| `POST /documents/{id}/entries` | the six fields | add a medicine that the reading missed |
 | `POST /documents/{id}/finish` | | to `/medicines`, or 409 |
-| `POST /entries/{id}/type`, `/save` | `name`, `strength`, `frequency`, `duration`, `action` | 400 if name is blank or action is not take, stop or unclear |
+| `POST /entries/{id}/type`, `/save` | `name`, `strength`, `frequency`, `duration`, `instructions`, `action` | 400 if name is blank or action is not take, stop or unclear |
 | `POST /entries/{id}/accept`, `/reject` | | |
 | `GET /medicines` | | rows of `confirmed_medicines`. The page says it is **not** a list of what the parent takes today. |
 

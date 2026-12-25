@@ -8,8 +8,8 @@ from pathlib import Path
 
 from medbot.parsing import same_value
 
-FIELDS = ("name", "strength", "frequency", "duration", "action")
-COLUMNS = ("document", "page", "line", "handwritten", "name", "strength", "frequency", "duration", "action")
+FIELDS = ("name", "strength", "frequency", "duration", "instructions", "action")
+COLUMNS = ("document", "page", "line", "handwritten", "name", "strength", "frequency", "duration", "instructions", "action")
 UNCLEAR = "UNCLEAR"
 
 
@@ -22,6 +22,7 @@ class LabelRow:
     strength: str | None
     frequency: str | None
     duration: str | None
+    instructions: str | None = None
     action: str = "take"
     handwritten: bool = False
 
@@ -35,6 +36,7 @@ class ReadRow:
     strength: str | None
     frequency: str | None
     duration: str | None
+    instructions: str | None = None
     action: str = "take"
     flagged: bool = False
 
@@ -75,7 +77,7 @@ def _label(cells: list[str]) -> LabelRow:
     if len(cells) != len(COLUMNS):
         raise ValueError("wrong number of columns")
     row = {column: cell.strip() for column, cell in zip(COLUMNS, cells)}
-    for column in ("name", "strength", "frequency", "duration"):
+    for column in ("name", "strength", "frequency", "duration", "instructions"):
         if row[column].upper() == UNCLEAR:
             row[column] = UNCLEAR
     if not row["document"] or not row["name"]:
@@ -92,7 +94,7 @@ def _label(cells: list[str]) -> LabelRow:
     return LabelRow(
         row["document"], page, line,
         row["name"], row["strength"] or None, row["frequency"] or None, row["duration"] or None,
-        action, handwritten == "yes",
+        row["instructions"] or None, action, handwritten == "yes",
     )
 
 

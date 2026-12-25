@@ -1,4 +1,5 @@
 medbot-data/
+medbot-try/
 *.db
 *.jpg
 *.jpeg
@@ -12,3 +13,4 @@ __pycache__/
 .venv/
 .pytest_cache/
 .DS_Store
+.env

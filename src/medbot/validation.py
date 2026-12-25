@@ -8,7 +8,7 @@ from datetime import date
 from medbot.extraction_schema import ReadMedicine, ReadPrescription
 from medbot.parsing import Frequency, Strength, parse_duration, parse_frequency, parse_indian_date, parse_strength
 
-_FIELDS = ("name", "strength", "frequency", "duration")
+_FIELDS = ("name", "strength", "frequency", "duration", "instructions")
 _PARSERS = {"strength": parse_strength, "frequency": parse_frequency, "duration": parse_duration}
 _UPPER_LIMITS = {"mg": 2000, "g": 10, "mcg": 2000}
 _EYE = re.compile(r"(?<![a-z])(?:eye|e/d)(?![a-z])")
@@ -112,7 +112,7 @@ def _check_medicine(medicine: ReadMedicine, names: Counter) -> list[Flag]:
             flags.append(_flag(field, "unclear"))
             continue
         if value is None or not value.strip():
-            if field != "duration":
+            if field not in ("duration", "instructions"):
                 flags.append(_flag(field, "missing"))
             continue
         if not _in_line(value, medicine.line_text):
@@ -120,6 +120,8 @@ def _check_medicine(medicine: ReadMedicine, names: Counter) -> list[Flag]:
         if field == "name":
             if names[_normalise(value)] > 1:
                 flags.append(_flag(field, "duplicate"))
+            continue
+        if field == "instructions":
             continue
         parsed = _PARSERS[field](value)
         if parsed is None:

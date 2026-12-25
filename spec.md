@@ -18,7 +18,7 @@ Gurdeep uploads a prescription for one parent. The app reads it, Gurdeep checks 
 - All tests pass.
 - Both files in `samples/` go through the full path in a browser.
 - Five real prescriptions, at least two of them handwritten, were labelled first and then went through the full path.
-- The error report has been read. **One silent error in name, strength, frequency or action, or one missed medicine, means step 1 is not done.** Find the cause first.
+- The error report has been read. **One silent error in name, strength, frequency, instructions or action, or one missed medicine, means step 1 is not done.** Find the cause first.
 
 Five prescriptions show whether the approach works. They do not show that it is safe. With zero errors in 25 medicines, the true rate could still be about 11%.
 

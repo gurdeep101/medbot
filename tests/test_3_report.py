@@ -27,7 +27,7 @@ def run(labels, reads):
 def test_all_correct():
     r = run([label()], [read(strength="500mg")])
     assert all(counts(r, f) == (1, 0, 0, 0) for f in r.fields)
-    assert set(r.fields) == {"name", "strength", "frequency", "duration", "action"}
+    assert set(r.fields) == {"name", "strength", "frequency", "duration", "instructions", "action"}
     assert (r.labelled, r.read, r.missed, r.extra, r.silent_errors) == (1, 1, 0, 0, [])
 
 
@@ -104,9 +104,9 @@ def test_upper_bound_with_no_data_is_one():
 def test_load_labels(tmp_path):
     path = tmp_path / "labels.csv"
     path.write_text(
-        "document,page,line,handwritten,name,strength,frequency,duration,action\n"
-        "a.jpg,1,1,yes,Zyntrol,500 mg,1-0-1,5 days,\n"
-        "a.jpg,1,2,no,Brolax,,SOS,,stop\n",
+        "document,page,line,handwritten,name,strength,frequency,duration,instructions,action\n"
+        "a.jpg,1,1,yes,Zyntrol,500 mg,1-0-1,5 days,,\n"
+        "a.jpg,1,2,no,Brolax,,SOS,,,stop\n",
         encoding="utf-8-sig",
     )
     first, second = load_labels(path)
@@ -114,10 +114,10 @@ def test_load_labels(tmp_path):
     assert (second.strength, second.duration, second.action, second.handwritten) == (None, None, "stop", False)
 
 
-@pytest.mark.parametrize("row", ["a.jpg,1,x,yes,Zyntrol,500 mg,1-0-1,5 days,take", "a.jpg,1,1,yes,,500 mg,1-0-1,5 days,take"])
+@pytest.mark.parametrize("row", ["a.jpg,1,x,yes,Zyntrol,500 mg,1-0-1,5 days,,take", "a.jpg,1,1,yes,,500 mg,1-0-1,5 days,,take"])
 def test_bad_label_row_names_the_row(tmp_path, row):
     path = tmp_path / "labels.csv"
-    path.write_text("document,page,line,handwritten,name,strength,frequency,duration,action\n" + row + "\n")
+    path.write_text("document,page,line,handwritten,name,strength,frequency,duration,instructions,action\n" + row + "\n")
     with pytest.raises(ValueError, match="row 2"):
         load_labels(path)
 
@@ -148,17 +148,17 @@ def test_an_extra_medicine_fails_but_does_not_raise_the_limit():
     assert extra[0].startswith("FAIL") and extra[1] == clean[1]
 
 
-GOOD_ROW = "a.jpg,1,1,no,Zyntrol,500 mg,1-0-1,5 days,take"
+GOOD_ROW = "a.jpg,1,1,no,Zyntrol,500 mg,1-0-1,5 days,,take"
 
 
 @pytest.mark.parametrize("second", [
     GOOD_ROW,
-    "a.jpg,1,2,maybe,Brolax,,SOS,,take",
-    "a.jpg,1,2,no,Brolax,,SOS,,stopp",
+    "a.jpg,1,2,maybe,Brolax,,SOS,,,take",
+    "a.jpg,1,2,no,Brolax,,SOS,,,stopp",
 ])
 def test_repeated_row_or_typo_names_the_row(tmp_path, second):
     path = tmp_path / "labels.csv"
-    header = "document,page,line,handwritten,name,strength,frequency,duration,action"
+    header = "document,page,line,handwritten,name,strength,frequency,duration,instructions,action"
     path.write_text("\n".join([header, GOOD_ROW, second]) + "\n")
     with pytest.raises(ValueError, match="row 3"):
         load_labels(path)
@@ -166,3 +166,8 @@ def test_repeated_row_or_typo_names_the_row(tmp_path, second):
 
 def test_the_sample_labels_load():
     assert len(load_labels(Path(__file__).parent.parent / "samples/sample-labels.csv")) == 8
+
+
+def test_a_wrong_instruction_is_a_silent_error():
+    r = run([label(instructions="after food")], [read(instructions="before food")])
+    assert counts(r, "instructions") == (0, 0, 0, 1)

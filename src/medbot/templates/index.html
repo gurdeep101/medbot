@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Prescriptions</h1>
+<form method="post" action="/documents" enctype="multipart/form-data" class="box">
+  <label>Photo or PDF of one prescription
+    <input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
+  <button>Upload and read</button>
+  <p>Reading takes a while. The page is sent to Claude.</p>
+</form>
+<table>
+  <tr><th>File</th><th>Uploaded</th><th>State</th></tr>
+  {% for d in documents %}
+  <tr>
+    <td><a href="/documents/{{ d.id }}/review">{{ d.original_name }}</a></td>
+    <td>{{ d.uploaded_at[:10] }}</td>
+    <td>{% if d.finished_at %}finished{% elif d.status == "ok" %}to review{% else %}could not be read{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

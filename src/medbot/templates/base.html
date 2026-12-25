@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>medbot</title>
+<style>
+  body { font: 16px/1.4 -apple-system, sans-serif; margin: 1.5rem; }
+  .columns { display: flex; gap: 1.5rem; align-items: flex-start; }
+  .original { flex: 1; position: sticky; top: 1rem; }
+  .original img, .original embed { width: 100%; }
+  .original embed { height: 90vh; }
+  .work { flex: 1; }
+  .entry, .box { border: 1px solid #999; border-radius: 6px; padding: 0.8rem; margin-bottom: 1rem; }
+  .warning { border: 2px solid #a60; padding: 0.6rem; margin-bottom: 1rem; }
+  label { display: block; margin: 0.3rem 0; }
+  table { border-collapse: collapse; }
+  td, th { border: 1px solid #999; padding: 0.3rem 0.6rem; text-align: left; }
+  form { margin: 0.4rem 0; }
+</style>
+</head>
+<body>
+<p><a href="/">Documents</a> | <a href="/medicines">Confirmed medicines</a></p>
+{% block content %}{% endblock %}
+</body>
+</html>

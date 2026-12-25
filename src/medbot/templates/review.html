@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "fields.html" import inputs %}
+{% block content %}
+<h1>{{ document.original_name }}</h1>
+<div class="columns">
+<div class="original">
+  {% if document.media_type == "application/pdf" %}
+  <embed src="/documents/{{ document.id }}/file" type="application/pdf">
+  {% else %}
+  <img src="/documents/{{ document.id }}/file" alt="The prescription">
+  {% endif %}
+  <p><a href="/documents/{{ document.id }}/file" target="_blank">Open full size</a></p>
+</div>
+<div class="work">
+{% if failed %}
+  <p class="warning">This document could not be read.</p>
+  <form method="post" action="/documents/{{ document.id }}/extract"><button>Try reading it again</button></form>
+{% elif document.medicine_count is none %}
+  <form method="post" action="/documents/{{ document.id }}/basics" class="box">
+    <p>Look only at the page.</p>
+    <label>How many medicines are written, including stopped ones?
+      <input name="medicine_count" type="number" min="0" max="999" required></label>
+    <label>Date on the page (year-month-day, or unknown)
+      <input name="date" placeholder="YYYY-MM-DD" required></label>
+    <button>Continue</button>
+  </form>
+{% else %}
+  {% for message in warnings %}<p class="warning">{{ message }}</p>{% endfor %}
+  <p>You counted {{ document.medicine_count }} medicines. Date you typed: {{ document.document_date }}.
+     {% if read_date %}<strong>The date in the reading is: {{ read_date }}.</strong> Yours is kept.{% endif %}</p>
+  {% if document.finished_at %}<p><strong>Finished. Nothing can be changed.</strong></p>{% else %}
+  <details class="box"><summary>Change the date</summary>
+    <form method="post" action="/documents/{{ document.id }}/basics">
+      <input type="hidden" name="medicine_count" value="{{ document.medicine_count }}">
+      <label>Date (year-month-day, or unknown) <input name="date" value="{{ document.document_date }}" required></label>
+      <button>Save date</button>
+    </form>
+  </details>
+  <details class="box"><summary>I miscounted</summary>
+    <p>You counted {{ document.medicine_count }}. Entries kept so far: {{ kept }}.
+       Count the medicines on the page again, not the entries here.</p>
+    <form method="post" action="/documents/{{ document.id }}/recount">
+      <label>New count <input name="medicine_count" type="number" min="0" max="999" required></label>
+      <button>Save new count</button>
+    </form>
+  </details>
+  {% endif %}
+
+  {% for e in entries %}
+  <div class="entry" data-entry-id="{{ e.id }}" data-state="{{ e.state }}">
+    <h3>Page {{ e.page }}, line {{ e.line }}</h3>
+    {% if e.state == "needs_typing" %}
+      {% for message in e.messages %}<p class="warning">{{ message }}</p>{% endfor %}
+      <p>Type this entry from the page. Leave a box empty if nothing is written. Type unclear if you cannot read it.</p>
+      <form method="post" action="/entries/{{ e.id }}/type">{{ inputs({}) }}<button>Check my typing</button></form>
+    {% elif e.state == "disagreed" %}
+      <p class="warning">What you typed differs from the reading. Look at the page again.</p>
+      <table>
+        <tr><th></th><th>You typed</th><th>Reading</th></tr>
+        {% for f in fields %}<tr><th>{{ f }}</th><td>{{ e.typed[f] or "" }}</td><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}
+      </table>
+      <p>Line as copied: {{ e.line_text }}</p>
+      <form method="post" action="/entries/{{ e.id }}/save">{{ inputs(e.typed) }}<button>Save</button></form>
+    {% elif e.state == "ready" %}
+      <table>{% for f in fields %}<tr><th>{{ f }}</th><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}</table>
+      <p>Line as copied: {{ e.line_text }}</p>
+      <form method="post" action="/entries/{{ e.id }}/accept"><button>This matches the page</button></form>
+      <details><summary>Correct it</summary>
+        <form method="post" action="/entries/{{ e.id }}/save">{{ inputs(e.read) }}<button>Save correction</button></form>
+      </details>
+    {% elif e.decision == "rejected" %}
+      <p>Rejected.</p>
+    {% else %}
+      <table>{% for f in fields %}<tr><th>{{ f }}</th><td>{{ e["values"][f] or "" }}</td></tr>{% endfor %}</table>
+      <p>Done.</p>
+    {% endif %}
+    {% if e.state != "done" %}
+      <form method="post" action="/entries/{{ e.id }}/reject"><button>Reject: this is not on the page</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% for row in added %}
+  <div class="entry">
+    <h3>Added by you</h3>
+    <table>{% for f in fields %}<tr><th>{{ f }}</th><td>{{ row[f] or "" }}</td></tr>{% endfor %}</table>
+  </div>
+  {% endfor %}
+
+  {% if not document.finished_at %}
+  <details class="box"><summary>Add a medicine that is missing here</summary>
+    <form method="post" action="/documents/{{ document.id }}/entries">{{ inputs({}) }}<button>Add</button></form>
+  </details>
+  <form method="post" action="/documents/{{ document.id }}/finish">
+    <p>Check every entry first. Finishing closes this document for good.</p>
+    <button>Finish</button>
+  </form>
+  {% endif %}
+{% endif %}
+</div>
+</div>
+{% endblock %}

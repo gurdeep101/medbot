@@ -12,7 +12,7 @@
   {% for d in documents %}
   <tr>
     <td><a href="/documents/{{ d.id }}/review">{{ d.original_name }}</a></td>
-    <td>{{ d.uploaded_at[:10] }}</td>
+    <td>{{ show_date(d.uploaded_at[:10]) }}</td>
     <td>{% if d.finished_at %}finished{% elif d.status == "ok" %}to review{% else %}could not be read{% endif %}</td>
   </tr>
   {% endfor %}

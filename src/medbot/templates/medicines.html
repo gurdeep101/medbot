@@ -1,16 +1,17 @@
 {% extends "base.html" %}
+{% from "fields.html" import comments %}
 {% block content %}
 <h1>Confirmed medicines</h1>
 <p class="warning">This is what was confirmed on each prescription. It is <strong>not</strong> a list of what the parent takes today.</p>
 <table>
-  <tr><th>Prescription date</th><th>Name</th><th>Strength</th><th>Frequency</th><th>Duration</th><th>When / how to take</th><th>Take or stop</th><th>Source</th></tr>
+  <tr><th>Prescription date</th><th>Name</th><th>Strength</th><th>Frequency</th><th>Duration</th><th>Comments</th><th>Source</th></tr>
   {% for row in rows %}
   <tr data-action="{{ row.action }}">
-    <td>{{ row.document_date }}</td>
-    {% for value in [row.name, row.strength, row.frequency, row.duration, row.instructions] %}
+    <td>{{ show_date(row.document_date) }}</td>
+    {% for value in [row.name, row.strength, row.frequency, row.duration] %}
     <td>{% if value == "unclear" %}unclear: ask the doctor or pharmacist{% else %}{{ value or "" }}{% endif %}</td>
     {% endfor %}
-    <td>{% if row.action == "unclear" %}unclear: ask the doctor or pharmacist{% elif row.action == "stop" %}<strong>stop</strong>{% else %}take{% endif %}</td>
+    <td>{{ comments(row) }}</td>
     <td><a href="/documents/{{ row.document_id }}/review">{% if row.source_page %}page {{ row.source_page }}{% else %}added by you{% endif %}</a></td>
   </tr>
   {% endfor %}

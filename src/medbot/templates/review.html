@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "fields.html" import inputs %}
+{% from "fields.html" import inputs, comments %}
 {% block content %}
 <h1>{{ document.original_name }}</h1>
 <div class="columns">
@@ -20,19 +20,19 @@
     <p>Look only at the page.</p>
     <label>How many medicines are written, including stopped ones?
       <input name="medicine_count" type="number" min="0" max="999" required></label>
-    <label>Date on the page (year-month-day, or unknown)
-      <input name="date" placeholder="YYYY-MM-DD" required></label>
+    <label>Date on the page (such as 05 MAR 2026, or unknown)
+      <input name="date" placeholder="DD MMM YYYY" required></label>
     <button>Continue</button>
   </form>
 {% else %}
   {% for message in warnings %}<p class="warning">{{ message }}</p>{% endfor %}
-  <p>You counted {{ document.medicine_count }} medicines. Date you typed: {{ document.document_date }}.
+  <p>You counted {{ document.medicine_count }} medicines. Date you typed: {{ show_date(document.document_date) }}.
      {% if read_date %}<strong>The date in the reading is: {{ read_date }}.</strong> Yours is kept.{% endif %}</p>
   {% if document.finished_at %}<p><strong>Finished. Nothing can be changed.</strong></p>{% else %}
   <details class="box"><summary>Change the date</summary>
     <form method="post" action="/documents/{{ document.id }}/basics">
       <input type="hidden" name="medicine_count" value="{{ document.medicine_count }}">
-      <label>Date (year-month-day, or unknown) <input name="date" value="{{ document.document_date }}" required></label>
+      <label>Date (such as 05 MAR 2026, or unknown) <input name="date" value="{{ show_date(document.document_date) }}" required></label>
       <button>Save date</button>
     </form>
   </details>
@@ -57,12 +57,13 @@
       <p class="warning">What you typed differs from the reading. Look at the page again.</p>
       <table>
         <tr><th></th><th>You typed</th><th>Reading</th></tr>
-        {% for f in fields %}<tr><th>{{ labels.get(f, f) }}</th><td>{{ e.typed[f] or "" }}</td><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}
+        {% for f in fields if f not in ("instructions", "action") %}<tr><th>{{ f }}</th><td>{{ e.typed[f] or "" }}</td><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}
+        <tr><th>comments</th><td>{{ comments(e.typed) }}</td><td>{{ comments(e.read) }}</td></tr>
       </table>
       <p>Line as copied: {{ e.line_text }}</p>
       <form method="post" action="/entries/{{ e.id }}/save">{{ inputs(e.typed) }}<button>Save</button></form>
     {% elif e.state == "ready" %}
-      <table>{% for f in fields %}<tr><th>{{ labels.get(f, f) }}</th><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}</table>
+      <table>{% for f in fields if f not in ("instructions", "action") %}<tr><th>{{ f }}</th><td>{{ e.read[f] or "" }}</td></tr>{% endfor %}<tr><th>comments</th><td>{{ comments(e.read) }}</td></tr></table>
       <p>Line as copied: {{ e.line_text }}</p>
       <form method="post" action="/entries/{{ e.id }}/accept"><button>This matches the page</button></form>
       <details><summary>Correct it</summary>
@@ -71,7 +72,7 @@
     {% elif e.decision == "rejected" %}
       <p>Rejected.</p>
     {% else %}
-      <table>{% for f in fields %}<tr><th>{{ labels.get(f, f) }}</th><td>{{ e["values"][f] or "" }}</td></tr>{% endfor %}</table>
+      <table>{% for f in fields if f not in ("instructions", "action") %}<tr><th>{{ f }}</th><td>{{ e["values"][f] or "" }}</td></tr>{% endfor %}<tr><th>comments</th><td>{{ comments(e["values"]) }}</td></tr></table>
       <p>Done.</p>
     {% endif %}
     {% if e.state != "done" %}
@@ -83,7 +84,7 @@
   {% for row in added %}
   <div class="entry">
     <h3>Added by you</h3>
-    <table>{% for f in fields %}<tr><th>{{ labels.get(f, f) }}</th><td>{{ row[f] or "" }}</td></tr>{% endfor %}</table>
+    <table>{% for f in fields if f not in ("instructions", "action") %}<tr><th>{{ f }}</th><td>{{ row[f] or "" }}</td></tr>{% endfor %}<tr><th>comments</th><td>{{ comments(row) }}</td></tr></table>
   </div>
   {% endfor %}
 

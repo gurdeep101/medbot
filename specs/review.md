@@ -4,7 +4,7 @@ The page image is always beside the entries, large enough to read, with a link t
 
 ## Order
 
-1. **Count and date first.** Before this is sent, the page shows only the image and this form: how many medicines are written, including stopped ones, and the date on the page (`YYYY-MM-DD` or `unknown`). It does not say that a reading exists or how many entries it has. Once sent, the count is locked (see "Miscounted").
+1. **Count and date first.** Before this is sent, the page shows only the image and this form: how many medicines are written, including stopped ones, and the date on the page (such as `05 MAR 2026`, or `unknown`). It does not say that a reading exists or how many entries it has. Once sent, the count is locked (see "Miscounted").
 2. **Each entry in turn.** Warnings about the whole page (the date, or no medicines found) are shown above the entries. There is no "confirm all" button, and there must never be one.
 3. **Finish.** Allowed only when every entry is done and the number of entries that were not rejected equals the count. If not, answer 409 and state both numbers. Finishing closes the document.
 
@@ -29,7 +29,9 @@ After typing, compare all six fields with `same_value`. If all match, the entry 
 
 A blank field means "not written". The word `unclear` means "written, but I cannot read it". A field in `unclear_fields` counts as `unclear` in the comparison. A confirmed value can be `unclear`, and `/medicines` then shows "unclear: ask the doctor or pharmacist".
 
-On screen `instructions` is called "when / how to take" and `action` "take or stop". Instructions are compared as text, ignoring case and extra spaces.
+On screen `instructions` is one column called "comments", compared as text, ignoring case and extra spaces. `action` has no column: the comments add **STOPPED**, or "may be crossed out", only when it is not `take`. In forms it is two tick boxes, both named `action` (`stop`, `unclear`); neither ticked means `take`, and `unclear` wins if both are.
+
+**Dates** are shown as `05 MAR 2026`. A typed date needs the month in letters (year-month-day is also accepted); `05/03/2026` is refused. They are stored as year-month-day.
 
 Examples in form hints must be fixed text, never taken from the reading.
 

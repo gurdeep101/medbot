@@ -3,11 +3,13 @@
 <label>Strength <input name="strength" value="{{ values.get('strength') or '' }}" placeholder="such as 500 mg"></label>
 <label>Frequency <input name="frequency" value="{{ values.get('frequency') or '' }}" placeholder="such as 1-0-1"></label>
 <label>Duration <input name="duration" value="{{ values.get('duration') or '' }}" placeholder="such as 5 days"></label>
-<label>When / how to take <input name="instructions" value="{{ values.get('instructions') or '' }}" placeholder="such as after food"></label>
-<label>Take or stop <select name="action" required>
-  <option value="">choose</option>
-  {% for a in ["take", "stop", "unclear"] %}
-  <option value="{{ a }}" {% if values.get('action') == a %}selected{% endif %}>{{ a }}</option>
-  {% endfor %}
-</select></label>
+<label>Comments <input name="instructions" value="{{ values.get('instructions') or '' }}" placeholder="such as after food"></label>
+<label><input type="checkbox" name="action" value="stop" {% if values.get('action') == 'stop' %}checked{% endif %}> Crossed out or says stop</label>
+<label><input type="checkbox" name="action" value="unclear" {% if values.get('action') == 'unclear' %}checked{% endif %}> I cannot tell if it is crossed out</label>
 {% endmacro %}
+
+{% macro comments(v) %}
+{%- if v.instructions == "unclear" %}unclear: ask the doctor or pharmacist{% else %}{{ v.instructions or "" }}{% endif %}
+{%- if v.action == "stop" %} <strong>STOPPED</strong>
+{%- elif v.action == "unclear" %} <strong>may be crossed out: ask the doctor or pharmacist</strong>{% endif %}
+{%- endmacro %}

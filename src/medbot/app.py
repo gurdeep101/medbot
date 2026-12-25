@@ -23,7 +23,6 @@ from medbot.prompt import PROMPT_VERSION
 Extractor = Callable[[bytes, str], ExtractionResult]
 
 FIELDS = ("name", "strength", "frequency", "duration", "instructions", "action")
-LABELS = {"instructions": "when / how to take", "action": "take or stop"}
 ACTIONS = ("take", "stop", "unclear")
 MAX_COUNT = 999
 
@@ -67,7 +66,7 @@ def _values(name: str, strength: str, frequency: str, duration: str, instruction
 
 def _typed_form(
     name: str = Form(""), strength: str = Form(""), frequency: str = Form(""),
-    duration: str = Form(""), instructions: str = Form(""), action: str = Form(""),
+    duration: str = Form(""), instructions: str = Form(""), action: str = Form("take"),
 ) -> tuple[str, str, str, str, str, str]:
     return name, strength, frequency, duration, instructions, action
 
@@ -79,21 +78,33 @@ def _count(text: str) -> int:
 
 
 def _document_date(text: str) -> str:
-    text = text.strip().lower()
-    if text == "unknown":
-        return text
+    """Stored as year-month-day. All-number dates that could be read two ways are refused."""
+    text = text.strip()
+    if text.lower() == "unknown":
+        return "unknown"
     if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
         try:
             return date.fromisoformat(text).isoformat()
         except ValueError:
             pass
-    raise HTTPException(400, "Type the date as year-month-day, such as 2026-03-05, or type unknown.")
+    elif re.fullmatch(r"[0-9]{1,2}[ -][A-Za-z]+[.]?[ -][0-9]{4}", text) and (typed := parse_indian_date(text)):
+        return typed.isoformat()
+    raise HTTPException(400, "Type the date with the month in letters, such as 05 MAR 2026, or type unknown.")
+
+
+def show_date(stored: str | None) -> str:
+    """05 MAR 2026: a month in letters cannot be mistaken for the day."""
+    try:
+        return date.fromisoformat(stored).strftime("%d %b %Y").upper()
+    except (TypeError, ValueError):
+        return stored or ""
 
 
 def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAPI:
     read = extractor or _claude(settings)
     db.connect(settings.data_dir, settings.person_name).close()
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+    templates.env.globals["show_date"] = show_date
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
@@ -210,7 +221,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
     def review_page(request: Request, document_id: int, conn=Depends(connection)):
         document = found(conn, document_id)
         extraction = db.successful_extraction(conn, document_id)
-        context = {"document": document, "failed": extraction is None, "fields": FIELDS, "labels": LABELS}
+        context = {"document": document, "failed": extraction is None, "fields": FIELDS}
         if extraction is not None and document["medicine_count"] is not None:
             entries = [entry(conn, m) for m in db.medicines(conn, extraction["id"])]
             reading = db.json_reading(extraction)
@@ -221,7 +232,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
                 "entries": entries,
                 "added": db.added_reviews(conn, document_id),
                 "warnings": db.document_flags(conn, extraction["id"]),
-                "read_date": written if written and (parsed is None or parsed.isoformat() != typed) else None,
+                "read_date": (show_date(parsed.isoformat()) if parsed else written)
+                if written and (parsed is None or parsed.isoformat() != typed) else None,
                 "kept": db.kept_count(conn, document_id),
             }
         return page(request, "review.html", **context)

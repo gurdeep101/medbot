@@ -43,7 +43,7 @@ class Flag:
 
 
 def _flag(field: str, code: str) -> Flag:
-    return Flag(field, code, _MESSAGES[code].format(field=field))
+    return Flag(field, code, _MESSAGES[code].format(field="comments" if field == "instructions" else field))
 
 
 def blank_unclear(reading: ReadPrescription) -> ReadPrescription:

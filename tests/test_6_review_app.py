@@ -302,3 +302,44 @@ def test_an_unclear_instruction_is_hidden_until_typed(open_app):
     [(_, state)] = b.entries()
     assert state == "needs_typing"
     assert "before breakfast" not in b.page()
+
+
+def test_dates_are_typed_and_shown_with_the_month_in_letters(open_app):
+    b = open_app(CLEAN)
+    assert b.basics(1, "05 dec 2026").status_code == 200
+    assert "05 DEC 2026" in b.page()
+    [(e, _)] = b.entries()
+    b.post(e, "accept")
+    b.finish()
+    assert "05 DEC 2026" in b.medicines() and "2026-12-05" not in b.medicines()
+
+
+@pytest.mark.parametrize("date", ["05-12-2026", "5 DEC 26", "31 NOV 2026"])
+def test_a_date_that_could_be_misread_is_refused(open_app, date):
+    assert open_app(CLEAN).basics(1, date).status_code == 400
+
+
+def test_only_a_stopped_medicine_says_so(open_app):
+    b = open_app(CLEAN, count=1)
+    [(e, _)] = b.entries()
+    b.post(e, "accept")
+    b.finish()
+    assert "STOPPED" not in b.medicines()
+
+
+def test_the_stop_tick_box_marks_a_medicine_stopped(open_app):
+    b = open_app(CLEAN, count=1)
+    [(e, _)] = b.entries()
+    values = dict(name="Zyntrol", strength="500 mg", frequency="1-0-1", duration="5 days", instructions="after food")
+    b.post(e, "save", **values, action="stop")
+    b.finish()
+    assert "STOPPED" in b.medicines()
+
+
+def test_an_unticked_box_means_take(open_app):
+    b = open_app(CLEAN, count=1)
+    [(e, _)] = b.entries()
+    values = dict(name="Zyntrol", strength="500 mg", frequency="1-0-1", duration="5 days", instructions="after food")
+    b.post(e, "save", **values)
+    b.finish()
+    assert 'data-action="take"' in b.medicines()

@@ -96,3 +96,24 @@ def test_no_medicines_is_flagged():
 
 def test_good_document_has_no_flags():
     assert check_document(prescription(medicine()), TODAY) == []
+
+
+@pytest.mark.parametrize("field, value, line_text", [
+    ("strength", "5 mg", "Tab Zyntrol 2.5 mg 1-0-1 5 days"),
+    ("strength", "5 mg", "Tab Zyntrol 25 mg 1-0-1 5 days"),
+    ("strength", "5 mg", "Tab Zyntrol .5 mg 1-0-1 5 days"),
+    ("frequency", "1-0-1", "Tab Zyntrol 500 mg 1-0-1-1 5 days"),
+    ("duration", "5 days", "Tab Zyntrol 500 mg 1-0-1 15 days"),
+    ("name", "Zyntrol", "Tab Zyntrolex 500 mg 1-0-1 5 days"),
+])
+def test_a_piece_of_a_longer_word_or_number_is_not_in_the_line(field, value, line_text):
+    changes = {field: value, "line_text": line_text}
+    assert (field, "not_in_line") in codes(medicine(**changes))[0]
+
+
+@pytest.mark.parametrize("line_text", [
+    "Tab.Zyntrol500mg 1-0-1x5 days",
+    "Tab Zyntrol 500 mg, 1 - 0 - 1, 5 days",
+])
+def test_joined_or_punctuated_writing_is_still_found(line_text):
+    assert codes(medicine(line_text=line_text)) == [set()]

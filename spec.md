@@ -35,7 +35,6 @@ A second page, **current medication**: a list the person keeps by hand, ticking 
 ## Open (none blocks the build)
 
 - OPEN: Which Indian medicine list to use for layer 3 in step 2. Completeness and licence are not checked.
-- OPEN: Whether to record that a medicine count was changed (`specs/review.md`).
 - OPEN: How to reopen a finished document. Step 1 closes it for good.
 - OPEN: Whether some unflagged entries should also be typed blind, to catch silent errors in daily use.
 - OPEN: Where the later web version runs, and what consent and data protection it needs.

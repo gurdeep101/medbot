@@ -16,6 +16,7 @@ CREATE TABLE documents (
     storage_key    TEXT NOT NULL,           -- relative to the data folder, never absolute
     uploaded_at    TEXT NOT NULL,
     medicine_count INTEGER CHECK (medicine_count >= 0),  -- counted by the person, before seeing the reading
+    first_medicine_count INTEGER CHECK (first_medicine_count >= 0),  -- as first sent; a recount leaves it
     document_date  TEXT,                    -- typed by the person: YYYY-MM-DD or 'unknown'
     finished_at    TEXT,
     UNIQUE (person_id, sha256)

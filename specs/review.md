@@ -14,7 +14,7 @@ If the typed date and the date read by the AI differ, show both. The typed date 
 
 A count that could be lowered quietly would hide a missed medicine. To change it, the person uses a separate "I miscounted" step. It shows their count and the number of entries that are not rejected, asks them to check the page again, and takes the new count.
 
-OPEN: whether to record that the count was changed. This needs a schema change.
+`basics` stores the count in both `medicine_count` and `first_medicine_count`. A recount changes only `medicine_count`, so the first answer is kept.
 
 ## State of an entry
 

@@ -36,7 +36,7 @@ Unknown on purpose: `1-1`, `0-0-0`, QD and QOD (easily confused with each other)
 |---|---|---|
 | any of the four | `unclear` | listed in `unclear_fields`. Replaces `missing`. |
 | name, strength, frequency | `missing` | not written. A missing duration is normal and not flagged. |
-| any of the four | `not_in_line` | the value is not in `line_text`, ignoring case and spaces |
+| any of the four | `not_in_line` | the value is not in `line_text`, ignoring case and spaces. A match cut out of a longer word or number does not count: `5 mg` is not in `2.5 mg` or `25 mg`, and `1-0-1` is not in `1-0-1-1`. |
 | strength, frequency, duration | `not_understood` | the parser returns `None` |
 | name | `duplicate` | same name twice on the prescription. Flag both. |
 | strength | `implausible` | zero, or more than 2000 mg, 10 g or 2000 mcg |

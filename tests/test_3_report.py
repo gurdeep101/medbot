@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from medbot.report import LabelRow, ReadRow, build_report, format_report, load_labels, upper_bound
@@ -127,3 +129,40 @@ def test_printed_report_leads_with_the_result_and_states_the_limit():
     clean = format_report(run([label()], [read()]))
     assert clean.splitlines()[0].startswith("0 silent errors in 1 medicine")
     assert "95%" in clean
+
+
+def test_nothing_compared_does_not_look_like_a_pass():
+    text = format_report(build_report([label()], [], set()))
+    assert text.startswith("Nothing compared")
+    assert "a.jpg" in text and "0 silent errors" not in text
+
+
+def test_a_file_without_labels_is_left_out():
+    r = build_report([label()], [read(), read(document="b.jpg")], {"a.jpg", "b.jpg"})
+    assert (r.read, r.extra, r.silent_errors) == (1, 0, [])
+
+
+def test_an_extra_medicine_fails_but_does_not_raise_the_limit():
+    clean = format_report(run([label()], [read()])).splitlines()
+    extra = format_report(run([label()], [read(), read(2, name="Quorvex")])).splitlines()
+    assert extra[0].startswith("FAIL") and extra[1] == clean[1]
+
+
+GOOD_ROW = "a.jpg,1,1,no,Zyntrol,500 mg,1-0-1,5 days,take"
+
+
+@pytest.mark.parametrize("second", [
+    GOOD_ROW,
+    "a.jpg,1,2,maybe,Brolax,,SOS,,take",
+    "a.jpg,1,2,no,Brolax,,SOS,,stopp",
+])
+def test_repeated_row_or_typo_names_the_row(tmp_path, second):
+    path = tmp_path / "labels.csv"
+    header = "document,page,line,handwritten,name,strength,frequency,duration,action"
+    path.write_text("\n".join([header, GOOD_ROW, second]) + "\n")
+    with pytest.raises(ValueError, match="row 3"):
+        load_labels(path)
+
+
+def test_the_sample_labels_load():
+    assert len(load_labels(Path(__file__).parent.parent / "samples/sample-labels.csv")) == 8

@@ -14,13 +14,15 @@ Compares the **original reading** with the labels. Corrections made in review do
 | name, strength, frequency, duration | exactly as written. Blank = not written. `UNCLEAR` = you cannot read it. Name is required. |
 | action | take (default) or stop |
 
-A bad row raises `ValueError` with the row number, where the header is row 1. Accept the byte mark that Excel adds.
+A bad row raises `ValueError` with the row number, where the header is row 1. A typo in `handwritten` or `action` is a bad row, and so is a second row with the same document, page and line. Accept the byte mark that Excel adds.
 
 ## Pairing, within a page
 
 1. Same name.
 2. Most similar name first (`difflib` ratio of at least 0.6).
 3. Same line number, if the reading has no name or the label name is `UNCLEAR`.
+
+A file that was read but has no label is left out of all counts.
 
 A label left over is a **missed** medicine. A reading left over is an **extra** one.
 
@@ -43,7 +45,7 @@ A missed medicine is a silent error, field `medicine`. So is an extra one withou
 
 ## Printed report
 
-- First line: `FAIL: 1 silent error in 12 medicines`, or `0 silent errors in 12 medicines`.
+- First line: `FAIL: 1 silent error in 12 medicines`, or `0 silent errors in 12 medicines`. If no labelled medicine has been read, it starts `Nothing compared` and there is no limit or table.
 - Second line: the upper limit, with "95%". `errors` here is the number of labelled medicines with at least one silent error.
 - Table: field, correct, false alarm, flagged error, silent error.
 - Missed, extra, and how many entries were flagged. An app that flags everything is useless.

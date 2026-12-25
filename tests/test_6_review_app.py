@@ -270,3 +270,18 @@ def test_reading_in_the_database_is_protected(open_app):
     b = open_app(CLEAN)
     with pytest.raises(sqlite3.IntegrityError):
         connect(b.data_dir).execute("UPDATE extracted_medicines SET name = 'x'")
+
+
+@pytest.mark.parametrize("origin", ["http://evil.example", "null", "http://127.0.0.1:9999"])
+def test_a_post_from_another_website_is_refused(tmp_path, origin):
+    b = Browser(tmp_path, CLEAN)
+    r = b.http.post("/documents", files={"file": ("a.jpg", image_bytes())}, headers={"origin": origin})
+    assert r.status_code == 403
+    assert b.reader.calls == 0
+
+
+def test_a_post_from_the_app_itself_is_accepted(tmp_path):
+    b = Browser(tmp_path, CLEAN)
+    r = b.http.post("/documents", files={"file": ("a.jpg", image_bytes())}, headers={"origin": "http://127.0.0.1"})
+    assert r.status_code == 200
+    assert r.headers["x-frame-options"] == "SAMEORIGIN"

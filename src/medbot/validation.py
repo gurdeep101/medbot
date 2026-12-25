@@ -16,6 +16,9 @@ _EYE = re.compile(r"(?<![a-z])(?:eye|e/d)(?![a-z])")
 # What may stand right before or after a number and make it part of a longer one
 _NUMBER_BEFORE = re.compile(r"(?:[0-9\u00bd][.,/]|[0-9\u00bd]\s*[-+\u2013]\s*|(?<![^\W\d_])[.,])$")
 _NUMBER_AFTER = re.compile(r"[.,/][0-9\u00bd]|\s*[-+\u2013]\s*[0-9\u00bd]")
+# A combination of which only one part was copied
+_JOINED_BEFORE = re.compile(r"[0-9a-z%\u00bd]\s*[+/]\s*$")
+_JOINED_AFTER = re.compile(r"\s*[+/]")
 
 _MESSAGES = {
     "unclear": "Check the {field}: it could not be read with certainty",
@@ -61,6 +64,9 @@ def _cut_out(line: str, start: int, end: int) -> bool:
     """True if line[start:end] is only a piece of a longer word or number."""
     before, after = line[:start], line[end:]
     first, last = line[start], line[end - 1]
+    # Not checked before a name: "T/" in front of one is ordinary writing
+    if _JOINED_AFTER.match(after) or (_is_digit(first) and _JOINED_BEFORE.search(before)):
+        return True
     if first.isalpha() and before[-1:].isalpha():
         return True
     if last.isalpha() and after[:1].isalpha():

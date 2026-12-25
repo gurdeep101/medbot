@@ -117,3 +117,17 @@ def test_a_piece_of_a_longer_word_or_number_is_not_in_the_line(field, value, lin
 ])
 def test_joined_or_punctuated_writing_is_still_found(line_text):
     assert codes(medicine(line_text=line_text)) == [set()]
+
+
+@pytest.mark.parametrize("field, value, line_text", [
+    ("strength", "500 mg", "Tab Zyntrol 500 mg + 125 mg 1-0-1 5 days"),
+    ("strength", "125 mg", "Tab Zyntrol 500 mg + 125 mg 1-0-1 5 days"),
+    ("strength", "250 mg", "Tab Zyntrol 250 mg/5 ml 1-0-1 5 days"),
+    ("name", "Zyntrol", "Tab Zyntrol + Brolax 500 mg 1-0-1 5 days"),
+])
+def test_one_part_of_a_combination_is_flagged(field, value, line_text):
+    assert (field, "not_in_line") in codes(medicine(**{field: value, "line_text": line_text}))[0]
+
+
+def test_a_slash_in_front_of_a_name_is_not_a_combination():
+    assert codes(medicine(line_text="T/Zyntrol 500 mg 1-0-1 5 days")) == [set()]

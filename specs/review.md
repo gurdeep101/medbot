@@ -52,7 +52,7 @@ A step that the state does not allow, or any change to a finished document, answ
 
 **For the tests:** each entry is an element with `data-entry-id="N" data-state="..."`, in that order. Each row at `/medicines` has `data-action="take|stop|unclear"`. After a failed reading the review page contains "could not be read".
 
-Accept only the host names `127.0.0.1` and `localhost`. Leave Jinja2 escaping on: text from a page is not trusted.
+Accept only the host names `127.0.0.1` and `localhost`. Refuse with 403 a POST that the browser says came from another website (`Origin` header), and do not let another website show the app in a frame. Leave Jinja2 escaping on: text from a page is not trusted.
 
 ## Saving
 

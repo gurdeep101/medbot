@@ -8,7 +8,7 @@ from pathlib import Path
 
 import anthropic
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -94,6 +94,17 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+    @app.middleware("http")
+    async def own_pages_only(request: Request, call_next):
+        # A browser always names the sending site on a cross-site POST
+        origin = request.headers.get("origin")
+        own = f"{request.url.scheme}://{request.headers.get('host')}"
+        if request.method not in ("GET", "HEAD") and origin not in (None, own):
+            return PlainTextResponse("This request did not come from the app, so it was refused.", 403)
+        response = await call_next(request)
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+        return response
 
     def connection() -> Iterator:
         conn = db.connect(settings.data_dir, settings.person_name)

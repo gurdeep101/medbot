@@ -1,0 +1,14 @@
+medbot-data/
+*.db
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.pdf
+*.csv
+*.env
+__pycache__/
+.venv/
+.pytest_cache/
+.DS_Store

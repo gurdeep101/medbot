@@ -21,6 +21,6 @@ The code must never contain text from the page. A pydantic error message quotes 
 
 The SDK repeats failed connections by itself. Do not add another retry loop. The person repeats a failed reading with a button.
 
-**Record** the model that answered, `PROMPT_VERSION`, the token counts and the full reading.
+**Record** the model that answered, `PROMPT_VERSION`, the token counts and the full reading as `blank_unclear` returns it. Unclear values are not kept: the person types them from the page.
 
 **Cost:** probably under $0.15 for a one-page prescription at $4 and $20 per million tokens. This is an estimate, not a measurement. Check it in the first real run.

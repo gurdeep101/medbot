@@ -29,7 +29,7 @@ CREATE TABLE extractions (
     prompt_version TEXT NOT NULL,
     status         TEXT NOT NULL CHECK (status IN ('ok', 'failed')),
     failure_code   TEXT,                    -- short code only, never text from the document
-    raw_json       TEXT,                    -- the reading exactly as received
+    raw_json       TEXT,                    -- the reading as received, with unclear values removed
     input_tokens   INTEGER,
     output_tokens  INTEGER
 );

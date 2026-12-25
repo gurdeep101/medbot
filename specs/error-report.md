@@ -26,6 +26,8 @@ A label left over is a **missed** medicine. A reading left over is an **extra** 
 
 ## Counting, for each of name, strength, frequency, duration and action
 
+A value is right if `same_value` says it matches the label, as on the review page: `500mg` matches `500 MG` and `BD` matches `twice a day`, but `BD` does not match `1-0-1`.
+
 | | Entry not flagged | Entry has a flag |
 |---|---|---|
 | Value is right | correct | false alarm |

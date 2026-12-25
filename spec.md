@@ -24,13 +24,18 @@ Five prescriptions show whether the approach works. They do not show that it is 
 
 ## Not in step 1
 
-Lab reports, surgery notes, a medicine timeline, a one-page summary, matching against a medicine list, a second reading, login, hosting, reminders, WhatsApp, a mobile app, HEIC files, more than one person in the interface.
+Lab reports, surgery notes, a medicine timeline, a one-page summary, matching against a medicine list, a second reading, login, hosting, reminders, WhatsApp, a mobile app, HEIC files, more than one person in the interface, a current medication page.
 
 `/medicines` is a plain list of what was confirmed on each prescription. It is **not** a list of what the parent takes today, and the page must say so.
+
+## Planned for step 2
+
+A second page, **current medication**: a list the person keeps by hand, ticking what the parent takes now, with the date it was last checked. The app never works it out from prescriptions. Start only after the error report shows that the reading can be trusted.
 
 ## Open (none blocks the build)
 
 - OPEN: Which Indian medicine list to use for layer 3 in step 2. Completeness and licence are not checked.
+- OPEN: Whether to record that a medicine count was changed (`specs/review.md`).
 - OPEN: How to reopen a finished document. Step 1 closes it for good.
 - OPEN: Whether some unflagged entries should also be typed blind, to catch silent errors in daily use.
 - OPEN: Where the later web version runs, and what consent and data protection it needs.

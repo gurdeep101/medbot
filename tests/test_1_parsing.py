@@ -127,3 +127,71 @@ def test_unknown_date_is_not_guessed(text):
 ])
 def test_same_value(field, a, b, same):
     assert same_value(field, a, b) is same
+
+
+# Forms added to specs/validation.md after the tests above were written.
+
+
+@pytest.mark.parametrize("text, same_as", [
+    ("H.S.", "HS"), ("at bedtime", "HS"), ("S.O.S.", "SOS"), ("P.R.N.", "PRN"), ("as needed", "SOS"),
+    ("STAT.", "STAT"), ("every other day", "alternate days"), ("alternate day", "alternate days"),
+    ("weekly once", "weekly"), ("q8h", "every 8 hours"), ("8hrly", "every 8 hours"),
+    ("every 8 hrs", "every 8 hours"), ("0.5-0-0.5", "1/2-0-1/2"),
+])
+def test_added_frequency_forms(text, same_as):
+    assert parse_frequency(text) is not None
+    assert parse_frequency(text) == parse_frequency(same_as)
+
+
+@pytest.mark.parametrize("text", [
+    "twice a week", "every 5 hours", "BD after food", "10-0-10", "1.5-0-0", "1\u00bd-0-0", "1/4-0-0",
+    "1 0 1", "1.0.1", "1/0/1", "1-0+1", "1-0-1.", "0-0-0-0", "od.", "o.d",
+])
+def test_added_unknown_frequency(text):
+    assert parse_frequency(text) is None
+
+
+@pytest.mark.parametrize("text", [
+    "x5 days", "5days", "five days", "5 day", "5 d", "\u00d75 days",
+])
+def test_added_duration_forms(text):
+    assert parse_duration(text) == Duration(days=5)
+
+
+def test_cont_is_ongoing():
+    assert parse_duration("cont.") == Duration(ongoing=True)
+
+
+@pytest.mark.parametrize("text", ["1 days", "0 days", "5/52", "5/7"])
+def test_added_unknown_duration(text):
+    assert parse_duration(text) is None
+
+
+def test_added_strength_forms():
+    assert parse_strength("500 mg.") == parse_strength("500 mg")
+    assert parse_strength("250 mg per 5 ml") == parse_strength("250 mg/5 ml")
+    assert parse_strength("0 mg") == Strength(((0, "mg"),))
+
+
+@pytest.mark.parametrize("text", [
+    "05 mg", "ug", "5 ug", "5 mgs", "5 gms", "5 I.U.", "1,00,000 IU", "10 mg per ml", "5% w/v",
+    "250 mg + 125 mg/5 ml", "250 mg/0 ml",
+])
+def test_added_unknown_strength(text):
+    assert parse_strength(text) is None
+
+
+@pytest.mark.parametrize("text", [
+    "March 5, 2026", "March 5 2026", "5-Mar-2026", "5 Mar. 2026", "2026-03-05",
+])
+def test_added_date_forms(text):
+    assert parse_indian_date(text) == date(2026, 3, 5)
+
+
+def test_sept():
+    assert parse_indian_date("5 Sept 2026") == date(2026, 9, 5)
+
+
+@pytest.mark.parametrize("text", ["5st March 2026", "5/3-2026", "5/3/026", "2026-25-03"])
+def test_added_unknown_date(text):
+    assert parse_indian_date(text) is None

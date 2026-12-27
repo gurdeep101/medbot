@@ -1,3 +1,21 @@
+# Steps
+
+| Step | Result | Specs | State |
+|---|---|---|---|
+| 1 | Read a prescription, check it, measure the errors | below | built. The five real prescriptions are **not** done. |
+| 2 | More than one person, safe database changes, encrypted backup | `migrations.md`, `family.md`, `backup.md` | tests ready |
+| 3 | Upload many files and sort them | `upload.md` | tests ready in `later/step-3` |
+| 4 | The app suggests the history and the current medicines from papers | `read-papers.md`, `health-facts.md`, `current-medicines.md` | tests ready in `later/step-4` |
+| 5 | Emergency screen and history | `emergency-screen.md`, `timeline.md` | tests ready in `later/step-5` |
+| 6 | Lab reports and trends | `lab-reports.md` | tests come first |
+| 7 | Family phones, also without signal | `phone-access.md` | tests ready in `later/step-7` |
+
+`daily-prescriptions.md` can be done at any time after step 3.
+
+Everything happens in the app: upload, checking, history and the emergency screen. The app makes no printed page and no file to share. **So the goal of this project is met only after step 7.** Until then the records are on one laptop.
+
+A step is done when its test groups and all earlier ones pass, and Gurdeep did its hands-on check. **Real papers wait for two reports:** five prescriptions (step 1) and ten other papers (`specs/read-papers.md`).
+
 # Step 1: prescriptions
 
 ## Goal
@@ -28,13 +46,8 @@ Lab reports, surgery notes, a medicine timeline, a one-page summary, matching ag
 
 `/medicines` is a plain list of what was confirmed on each prescription. It is **not** a list of what the parent takes today, and the page must say so.
 
-## Planned for step 2
-
-A second page, **current medication**: a list the person keeps by hand, ticking what the parent takes now, with the date it was last checked. The app never works it out from prescriptions. Start only after the error report shows that the reading can be trusted.
-
 ## Open (none blocks the build)
 
-- OPEN: Which Indian medicine list to use for layer 3 in step 2. Completeness and licence are not checked.
+- OPEN: Which Indian medicine list to use for a later check of names. Completeness and licence are not checked.
 - OPEN: How to reopen a finished document. Step 1 closes it for good.
-- OPEN: Whether some unflagged entries should also be typed blind, to catch silent errors in daily use.
 - OPEN: Where the later web version runs, and what consent and data protection it needs.

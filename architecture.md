@@ -10,7 +10,12 @@ file -> ingest -> original on disk
                                                     |
                                                  review (person) -> reviews -> confirmed_medicines
 raw reading + flags + labels.csv -> report
+
+files -> pages -> papers -> Claude reads -> suggestions -> a person decides -> facts -> emergency screen, history
+                                                        medicines on paper -> suggestion -> a person confirms -> current list
 ```
+
+Every arrow from a reading to a fact goes through a person.
 
 ## Parts
 
@@ -21,8 +26,22 @@ raw reading + flags + labels.csv -> report
 | Understand text, flag problems | `parsing.py`, `validation.py` | `specs/validation.md` |
 | Web pages | `app.py`, `templates/` | `specs/review.md` |
 | Error report | `report.py` | `specs/error-report.md` |
-| All SQL | `db.py`, `schema/schema.sql` | this file |
+| All SQL | `db.py`, `db_health.py`, `schema/` | this file |
 | Commands | `cli.py` | this file |
+| Changes to the database | `db.py`, `schema/migrations/` | `specs/migrations.md` |
+| People and contacts, checks on typed text | `people.py`, `forms.py` | `specs/family.md` |
+| Encrypted backup | `backup.py` | `specs/backup.md` |
+| Upload, sorting, pages, repeats | `uploads.py`, `ingest.py` | `specs/upload.md` |
+| Suggestions from papers | `papers.py`, `paper_*.py` | `specs/read-papers.md` |
+| Allergies, conditions, operations, questions | `facts.py` | `specs/health-facts.md` |
+| What a person takes now | `current.py` | `specs/current-medicines.md` |
+| Emergency screen | `emergency.py` | `specs/emergency-screen.md` |
+| History | `timeline.py` | `specs/timeline.md` |
+| More frequency forms, spot checks | existing files | `specs/daily-prescriptions.md` |
+| Lab reports | `labs.py`, `lab_*.py` | `specs/lab-reports.md` |
+| Family phones | `access.py` | `specs/phone-access.md` |
+
+Each new page file has `add_routes(app, page, connection)`. `create_app` calls it. `app.py` keeps the review pages.
 
 `db.connect()` creates the folder, the database and the first person if they do not exist, turns on foreign keys, and returns rows by name. `db.read_rows()` returns the original reading of every document that was read, with `flagged` true if the entry has any flag, and the set of document names read.
 
@@ -40,10 +59,22 @@ raw reading + flags + labels.csv -> report
 | No fallback to another model on a refusal | A silent change of model would make the error report wrong. The reading fails and can be repeated. |
 | Pages come from the server, with little or no JavaScript | A flagged reading that is never sent cannot be seen. |
 | Extraction runs inside the upload request | One user. A queue adds parts without a benefit. |
+| Upload comes before the emergency screen | The facts come from papers that are uploaded in the app. Typing a whole history by hand would not be done. |
+| Suggestions are decided one by one | Hospital papers contradict each other. One wrong fact on an emergency screen can cause harm. |
+| Every allergy is typed blind | It is the fact where a mistake costs most. |
+| The emergency screen is never stored | A stored copy gets old. Only a phone keeps the last one, for use without signal. |
+| The private network does the sign-in | A login page for medical records is hard to get right and never finished. |
+| The current list is suggested, never derived | A prescription says what was ordered. It does not say what is taken, or what was stopped later. |
+| Entries are closed or stopped, never edited | A wrong dose that was corrected without a trace cannot be explained later. |
+| A check of the list stores a copy of the list | Comparing copies finds any change. Comparing times misses two changes in the same second. |
+| A source is text, with a link if the paper is in the app | A person can also be the source. |
+| Numbered SQL files, no migration package | A few files and one short function. No dependency. |
+| Backup with `hdiutil` | It is part of macOS, and the family can open the result on any Mac. |
+| Each step brings its own tables | A table without a page that uses it is a guess. |
 
 ## Kept easy to host later
 
-- All SQL is in `db.py`. File locations in the database are relative keys.
+- All SQL is in `db.py` and `db_health.py`. File locations in the database are relative keys.
 - Every document belongs to a row in `people`.
 - Settings come from the environment, in `config.py`.
 - The reader is passed in to `create_app`.

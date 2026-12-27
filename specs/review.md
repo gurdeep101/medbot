@@ -40,17 +40,17 @@ Examples in form hints must be fixed text, never taken from the reading.
 | Route | Fields | Answers |
 |---|---|---|
 | `GET /` | | upload form, list of documents |
-| `POST /documents` | `file` | to review, 400 with the reason |
+| `POST /documents` | `file`, `person_id` (`specs/family.md`) | to review, 400 with the reason, 409 if another person has the file |
 | `GET /documents/{id}/file` | | the original, with `X-Content-Type-Options: nosniff` |
 | `GET /documents/{id}/review` | | the page above |
 | `POST /documents/{id}/basics` | `medicine_count`, `date` | 400 if invalid, 409 if it changes a count already sent |
 | `POST /documents/{id}/recount` | `medicine_count` | the "I miscounted" step: 400 if invalid, 409 before `basics` |
 | `POST /documents/{id}/extract` | | repeat a failed reading, 409 if already read |
 | `POST /documents/{id}/entries` | the six fields | add a medicine that the reading missed |
-| `POST /documents/{id}/finish` | | to `/medicines`, or 409 |
+| `POST /documents/{id}/finish` | | to `/medicines?person=ID`, or 409 |
 | `POST /entries/{id}/type`, `/save` | `name`, `strength`, `frequency`, `duration`, `instructions`, `action` | 400 if name is blank or action is not take, stop or unclear |
 | `POST /entries/{id}/accept`, `/reject` | | |
-| `GET /medicines` | | rows of `confirmed_medicines`. The page says it is **not** a list of what the parent takes today. |
+| `GET /medicines` | | rows of `confirmed_medicines`. One table for each person. The page says it is **not** a list of what the person takes today. |
 
 A step that the state does not allow, or any change to a finished document, answers 409. A successful POST redirects with 303. Errors are pages a person can read, with a way back.
 

@@ -7,6 +7,10 @@ medbot-try/
 *.webp
 *.heic
 *.pdf
+*.tif
+*.tiff
+*.docx
+*.dmg
 *.csv
 *.env
 __pycache__/

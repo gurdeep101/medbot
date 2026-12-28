@@ -224,8 +224,13 @@ def find_document(conn, sha256: str):
 
 def add_document(
     conn, person_id: int, original_name: str, sha256: str, media_type: str, storage_key: str
-) -> int:
+) -> int | None:
+    """None if the file is already stored, also when another request stored it a moment ago."""
     with conn:
+        # Check and write together: two uploads at the same moment must not file one paper for two people
+        conn.execute("BEGIN IMMEDIATE")
+        if find_document(conn, sha256):
+            return None
         return conn.execute(
             "INSERT INTO documents (person_id, original_name, sha256, media_type, storage_key, uploaded_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",

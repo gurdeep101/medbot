@@ -8,6 +8,7 @@ from pathlib import Path
 
 import anthropic
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
@@ -117,10 +118,24 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
     def page(request: Request, template: str, status: int = 200, **context):
         return templates.TemplateResponse(request, template, context, status_code=status)
 
+    @app.exception_handler(RequestValidationError)
+    def explain_unusable(request: Request, error: RequestValidationError):
+        places = [problem["loc"] for problem in error.errors()]
+        if any(place[0] == "path" for place in places):
+            return explain(request, HTTPException(404, "There is no such page."))
+        if ("body", "file") in places:
+            return explain(request, HTTPException(400, "Choose a photo or PDF first."))
+        return explain(request, HTTPException(400, "The form could not be used. Go back and fill it in again."))
+
+    @app.exception_handler(OverflowError)
+    def explain_huge_id(request: Request, error: OverflowError):
+        # An id too large for SQLite. No other number from a request can be this large.
+        return explain(request, HTTPException(404, "There is no such page."))
+
     @app.exception_handler(HTTPException)
     def explain(request: Request, error: HTTPException):
         back = re.match(r"/documents/([0-9]+)", request.url.path)
-        link = f"/documents/{back.group(1)}/review" if back else "/"
+        link = f"/documents/{back.group(1)}/review" if back and error.status_code != 404 else "/"
         if request.url.path.startswith("/entries/"):
             link = request.headers.get("referer") or "/"
         person = re.match(r"/people/[0-9]+", request.url.path)
@@ -166,6 +181,14 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         return page(request, "index.html", documents=db.documents(conn), people=db.people(conn),
                     last_backup=db.last_backup(conn))
 
+    def already_filed(conn, sha256: str, person: int):
+        existing = db.find_document(conn, sha256)
+        if existing is None:
+            return None
+        if existing["person_id"] != person:
+            raise HTTPException(409, f"This file is already filed for {existing['person_name']}. It was not stored again.")
+        return back_to(existing["id"])
+
     @app.post("/documents")
     def upload(file: UploadFile = File(...), person_id: str = Form(""), conn=Depends(connection)):
         person = chosen_person(person_id, db.people(conn))
@@ -176,15 +199,15 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         except UnsupportedFile as error:
             raise HTTPException(400, str(error)) from None
         sha256 = hashlib.sha256(data).hexdigest()
-        if existing := db.find_document(conn, sha256):
-            if existing["person_id"] != person:
-                raise HTTPException(409, f"This file is already filed for {existing['person_name']}. It was not stored again.")
-            return back_to(existing["id"])
+        if answer := already_filed(conn, sha256, person):
+            return answer
         key = f"files/{sha256}"
         path = settings.data_dir / key
         path.parent.mkdir(exist_ok=True, mode=0o700)
         path.write_bytes(data)
         document_id = db.add_document(conn, person, file.filename or "unnamed", sha256, media_type, key)
+        if document_id is None:
+            return already_filed(conn, sha256, person)
         run_reading(conn, db.document(conn, document_id))
         return back_to(document_id)
 

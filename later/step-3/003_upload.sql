@@ -43,10 +43,14 @@ CREATE TABLE documents_new (
     first_medicine_count INTEGER CHECK (first_medicine_count >= 0),
     document_date  TEXT,
     finished_at    TEXT,
+    doctor         TEXT CHECK (doctor <> ''),           -- as written on the paper
+    hospital       TEXT CHECK (hospital <> ''),         -- or clinic, or laboratory
     CHECK (may_send = 0 OR kind IN ('prescription', 'lab_report', 'discharge_summary', 'consultation', 'imaging',
                                     'procedure_note', 'own_summary'))
 );
-INSERT INTO documents_new SELECT id, person_id, 'prescription', original_name, 1, uploaded_at, medicine_count,
+INSERT INTO documents_new (id, person_id, kind, original_name, may_send, uploaded_at, medicine_count,
+    first_medicine_count, document_date, finished_at)
+    SELECT id, person_id, 'prescription', original_name, 1, uploaded_at, medicine_count,
     first_medicine_count, document_date, finished_at FROM documents;
 CREATE TABLE document_pages (
     document_id INTEGER NOT NULL REFERENCES documents(id),
@@ -59,6 +63,7 @@ CREATE TABLE document_pages (
 INSERT INTO document_pages SELECT d.id, 1, f.id, 1 FROM documents d JOIN files f ON f.sha256 = d.sha256;
 DROP TABLE documents;
 ALTER TABLE documents_new RENAME TO documents;
+CREATE UNIQUE INDEX documents_owner ON documents (id, person_id);   -- facts refer to a paper and its person together
 CREATE INDEX documents_by_person ON documents (person_id, document_date);
 
 ALTER TABLE extractions ADD COLUMN reader TEXT NOT NULL DEFAULT 'prescription';
@@ -74,3 +79,13 @@ JOIN documents d ON d.id = r.document_id
 LEFT JOIN extracted_medicines m ON m.id = r.medicine_id
 WHERE d.finished_at IS NOT NULL
   AND r.decision IN ('confirmed', 'corrected', 'added');
+
+-- A page is in one paper, or set aside, or unsorted. Papers from before this step are left as they are.
+CREATE TRIGGER page_in_one_paper BEFORE INSERT ON document_pages
+WHEN EXISTS (SELECT 1 FROM document_pages WHERE file_id = NEW.file_id AND file_page = NEW.file_page)
+  OR (SELECT set_aside FROM file_pages WHERE file_id = NEW.file_id AND page = NEW.file_page) IS NOT NULL
+BEGIN SELECT RAISE(ABORT, 'this page is already sorted'); END;
+CREATE TRIGGER page_not_aside_in_paper BEFORE UPDATE OF set_aside ON file_pages
+WHEN NEW.set_aside IS NOT NULL
+ AND EXISTS (SELECT 1 FROM document_pages WHERE file_id = NEW.file_id AND file_page = NEW.page)
+BEGIN SELECT RAISE(ABORT, 'this page is in a paper'); END;

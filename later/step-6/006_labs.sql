@@ -17,6 +17,10 @@ CREATE TABLE lab_flags (
     id INTEGER PRIMARY KEY, lab_result_id INTEGER NOT NULL REFERENCES extracted_lab_results(id),
     field TEXT NOT NULL, code TEXT NOT NULL, message TEXT NOT NULL
 );
+CREATE TRIGGER lab_flags_no_update BEFORE UPDATE ON lab_flags
+BEGIN SELECT RAISE(ABORT, 'lab_flags is read-only'); END;
+CREATE TRIGGER lab_flags_no_delete BEFORE DELETE ON lab_flags
+BEGIN SELECT RAISE(ABORT, 'lab_flags is read-only'); END;
 CREATE TABLE lab_page_reviews (                         -- one page accepted as a whole
     document_id INTEGER NOT NULL REFERENCES documents(id), page INTEGER NOT NULL,
     row_count INTEGER NOT NULL CHECK (row_count >= 0),  -- counted by the person before seeing the reading

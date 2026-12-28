@@ -18,17 +18,20 @@ The first page shows `data-unsorted="N"`, the pages in no paper and not set asid
 
 ## Sort
 
-`GET /files/{id}` shows the file and the state of each page. **A page is in one paper, or set aside, or unsorted. Never two of them.** Otherwise 409.
+`GET /files/{id}` shows the file and the state of each page. **A page is in one paper, or set aside, or unsorted. Never two of them.** Otherwise 409. The app checks this first. The database refuses it too.
 
 | Route | Fields | Does |
 |---|---|---|
-| `POST /files/{id}/papers` | `pages`, `person_id`, `kind`, `title`, `date`, `may_send` | makes one paper |
+| `POST /files/{id}/papers` | `pages`, `person_id`, `kind`, `title`, `date`, `may_send`, `doctor`, `hospital` | makes one paper |
 | `POST /files/{id}/papers` | `pages`, `add_to` | adds pages to the end of a paper that was not read yet. 409 after that. |
 | `POST /files/{id}/aside` | `pages`, `reason`, `repeat_of` | repeat, blank, advert, identity, not needed |
 | `POST /files/{id}/take-back` | `pages` | makes pages unsorted again |
 | `GET /files/{id}/original` | | the file, unchanged |
+| `POST /documents/{id}/doctor` | `doctor`, `hospital` | replaces both, also on a finished paper |
 
 `pages` is `1-3` or `2,5`. `repeat_of` is `file:page` and needs one page that is not itself. A date can be partial, or `unknown`.
+
+`doctor` and `hospital` are optional text, typed as written on the paper. `hospital` can also be a clinic or a laboratory. Blank is stored as NULL. The page of the paper shows them. The app does not join two spellings of one name. The second route is for papers that came by the quick upload or before this step.
 
 Kinds: prescription, lab_report, discharge_summary, consultation, imaging, procedure_note, own_summary, vaccination, certificate, eye_test, directive, bill, insurance, other.
 

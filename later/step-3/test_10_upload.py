@@ -260,3 +260,34 @@ def test_old_records_survive_the_change(tmp_path):
     assert widths(b.http.get("/documents/1/file").content) == [101, 102, 103]
     assert b.rows("SELECT page_count FROM files") == [(3,)]
     assert b.rows("SELECT count(*) FROM document_pages") == [(3,)]
+
+
+def test_the_doctor_and_the_hospital_are_kept_as_written(b):
+    b.add(("b.pdf", pdf_bytes(2)))
+    b.paper(pages="1", doctor="Dr. Made  Up", hospital="Invented Clinic")
+    b.paper(pages="2", doctor=" ", hospital="")
+    assert b.rows("SELECT doctor, hospital FROM documents ORDER BY id") == [("Dr. Made  Up", "Invented Clinic"), (None, None)]
+    assert "Invented Clinic" in b.http.get("/documents/1").text
+
+
+def test_the_doctor_can_be_added_later(b):
+    b.upload(pdf_bytes(1), name="q.pdf")
+    assert b.http.post("/documents/1/doctor", data={"doctor": "Dr Made Up", "hospital": ""}).status_code == 200
+    assert b.rows("SELECT doctor, hospital FROM documents") == [("Dr Made Up", None)]
+
+
+def test_the_database_keeps_a_page_in_one_place(tmp_path):
+    conn = connect(tmp_path)
+    conn.executescript("""
+        INSERT INTO files (id, sha256, original_name, media_type, storage_key, uploaded_for, page_count, uploaded_at)
+          VALUES (1, 'x', 'a.pdf', 'application/pdf', 'files/x', 1, 2, '2026-12-24');
+        INSERT INTO file_pages (file_id, page) VALUES (1, 1), (1, 2);
+        INSERT INTO documents (id, person_id, kind, original_name, may_send, uploaded_at)
+          VALUES (1, 1, 'other', 'a', 0, '2026-12-24'), (2, 1, 'other', 'b', 0, '2026-12-24');
+        INSERT INTO document_pages VALUES (1, 1, 1, 1);
+        UPDATE file_pages SET set_aside = 'blank' WHERE page = 2;
+    """)
+    for sql in ("INSERT INTO document_pages VALUES (2, 1, 1, 1)", "INSERT INTO document_pages VALUES (2, 1, 1, 2)",
+                "UPDATE file_pages SET set_aside = 'blank' WHERE page = 1"):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(sql)

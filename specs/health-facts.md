@@ -4,8 +4,9 @@ Allergies, conditions, operations, open questions, insurance, living will. Most 
 
 ## Rules for every fact
 
-- **It has a source**: the paper, its date and page, or who said it. `document_id` links to the paper if there is one. It must be a paper of the same person.
-- It is never edited or deleted. A wrong or old fact is closed with a reason, and stays in the history on this page.
+- **It has a source**: the paper, its date and page, or who said it. `document_id` links to the paper if there is one. It must be a paper of the same person. This is also true for `medications`. A paper that a fact uses cannot move to another person.
+- It is never edited or deleted. A wrong or old fact is closed with a reason, and stays in the history on this page. To correct a typing mistake, close the fact and add it again.
+- **The database refuses a change that breaks these rules.** The app still checks first and answers 400 or 409, so that a person gets a clear message.
 - "Keep off the emergency screen" (`off_page=1`) is possible for everything except an allergy. The person's own page shows how many facts are kept off (`data-off-page`). The emergency screen does not mention it.
 - A date can be a year, a month and year, a full date or, where a date is needed, `unknown`: `2011`, `APR 2015`, `05 MAR 2020`. Stored as `2011`, `2015-04`, `2020-03-05`. All-number dates such as `05/03/2020` are refused.
 
@@ -35,6 +36,8 @@ The last part of the route is the table name.
 | not asked | the start, and after the last allergy is closed |
 | none known | `POST /people/{id}/allergies-none` with a `source`. 409 while an allergy is open. |
 | listed | when an allergy is added |
+
+The database sets `listed` and `not asked` by itself. **The app writes only `none known`, with its source.** The database refuses a status that does not agree with the open allergies.
 
 ## Routes
 

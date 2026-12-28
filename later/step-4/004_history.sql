@@ -72,12 +72,13 @@ CREATE TABLE medications (
     started_on   TEXT,
     planned_end  TEXT,                                  -- when passed: "check this". Never ends the entry.
     source       TEXT NOT NULL CHECK (source <> ''),    -- strip, bottle, or the paper and its date
-    document_id  INTEGER REFERENCES documents(id),
+    document_id  INTEGER,
     entered_at   TEXT NOT NULL,
     stopped_on   TEXT,
     stop_reason  TEXT,
     CHECK (coalesce(frequency, dose_morning, dose_noon, dose_evening, dose_night) IS NOT NULL),
-    CHECK ((stopped_on IS NULL) = (stop_reason IS NULL))
+    CHECK ((stopped_on IS NULL) = (stop_reason IS NULL)),
+    FOREIGN KEY (document_id, person_id) REFERENCES documents (id, person_id)
 );
 CREATE TRIGGER medications_keep_history BEFORE UPDATE ON medications
 WHEN OLD.stopped_on IS NOT NULL
@@ -129,16 +130,20 @@ CREATE TABLE allergies (
     substance TEXT NOT NULL CHECK (substance <> ''),    -- exactly as written, even if it looks misspelt
     reaction  TEXT,
     certainty TEXT NOT NULL CHECK (certainty IN ('confirmed', 'to be checked')),
-    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER REFERENCES documents(id), on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page = 1),
-    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT
+    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER, on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page = 1),
+    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT,
+    CHECK ((closed_at IS NULL) = (close_reason IS NULL)), CHECK (trim(close_reason) <> ''),
+    FOREIGN KEY (document_id, person_id) REFERENCES documents (id, person_id)
 );
 CREATE TABLE conditions (
     id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL REFERENCES people(id),
     name TEXT NOT NULL CHECK (name <> ''),
     status TEXT NOT NULL CHECK (status IN ('active', 'past', 'papers disagree')),
     since TEXT,                                         -- YYYY, YYYY-MM or YYYY-MM-DD
-    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER REFERENCES documents(id), on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
-    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT
+    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER, on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
+    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT,
+    CHECK ((closed_at IS NULL) = (close_reason IS NULL)), CHECK (trim(close_reason) <> ''),
+    FOREIGN KEY (document_id, person_id) REFERENCES documents (id, person_id)
 );
 CREATE TABLE procedures (
     id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL REFERENCES people(id),
@@ -148,22 +153,28 @@ CREATE TABLE procedures (
     hospital TEXT,
     device TEXT, device_serial TEXT,                    -- something left in the body
     mri_note TEXT,                                      -- copied from the implant card only
-    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER REFERENCES documents(id), on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
-    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT
+    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER, on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
+    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT,
+    CHECK ((closed_at IS NULL) = (close_reason IS NULL)), CHECK (trim(close_reason) <> ''),
+    FOREIGN KEY (document_id, person_id) REFERENCES documents (id, person_id)
 );
 CREATE TABLE questions (                                -- something a doctor or a paper must still settle
     id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL REFERENCES people(id),
     question TEXT NOT NULL CHECK (question <> ''),
     ask_whom TEXT,
-    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER REFERENCES documents(id), on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
-    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT   -- close_reason is the answer
+    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER, on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
+    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT,  -- close_reason is the answer
+    CHECK ((closed_at IS NULL) = (close_reason IS NULL)), CHECK (trim(close_reason) <> ''),
+    FOREIGN KEY (document_id, person_id) REFERENCES documents (id, person_id)
 );
 CREATE TABLE policies (
     id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL REFERENCES people(id),
     insurer TEXT NOT NULL CHECK (insurer <> ''), policy_number TEXT NOT NULL CHECK (policy_number <> ''),
     helpline TEXT, valid_to TEXT,
-    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER REFERENCES documents(id), on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
-    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT
+    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER, on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
+    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT,
+    CHECK ((closed_at IS NULL) = (close_reason IS NULL)), CHECK (trim(close_reason) <> ''),
+    FOREIGN KEY (document_id, person_id) REFERENCES documents (id, person_id)
 );
 -- A living will. The app says that it exists, its state and where it is. It never says what it asks for.
 CREATE TABLE directives (
@@ -171,6 +182,67 @@ CREATE TABLE directives (
     state TEXT NOT NULL CHECK (state IN ('draft, not signed', 'signed and attested')),
     written_on TEXT NOT NULL,
     kept_at TEXT NOT NULL CHECK (kept_at <> ''),
-    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER REFERENCES documents(id), on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
-    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT
+    source TEXT NOT NULL CHECK (source <> ''), document_id INTEGER, on_page INTEGER NOT NULL DEFAULT 1 CHECK (on_page IN (0, 1)),
+    entered_at TEXT NOT NULL, closed_at TEXT, close_reason TEXT,
+    CHECK ((closed_at IS NULL) = (close_reason IS NULL)), CHECK (trim(close_reason) <> ''),
+    FOREIGN KEY (document_id, person_id) REFERENCES documents (id, person_id)
 );
+
+-- A fact can only be closed, once, with a reason.
+CREATE TRIGGER allergies_close_only BEFORE UPDATE ON allergies
+WHEN OLD.closed_at IS NOT NULL OR NEW.closed_at IS NULL
+  OR (OLD.id, OLD.person_id, OLD.substance, OLD.reaction, OLD.certainty, OLD.source, OLD.document_id, OLD.on_page, OLD.entered_at)
+  IS NOT (NEW.id, NEW.person_id, NEW.substance, NEW.reaction, NEW.certainty, NEW.source, NEW.document_id, NEW.on_page, NEW.entered_at)
+BEGIN SELECT RAISE(ABORT, 'close this fact and add a new one'); END;
+CREATE TRIGGER allergies_no_delete BEFORE DELETE ON allergies
+BEGIN SELECT RAISE(ABORT, 'close this fact instead'); END;
+CREATE TRIGGER conditions_close_only BEFORE UPDATE ON conditions
+WHEN OLD.closed_at IS NOT NULL OR NEW.closed_at IS NULL
+  OR (OLD.id, OLD.person_id, OLD.name, OLD.status, OLD.since, OLD.source, OLD.document_id, OLD.on_page, OLD.entered_at)
+  IS NOT (NEW.id, NEW.person_id, NEW.name, NEW.status, NEW.since, NEW.source, NEW.document_id, NEW.on_page, NEW.entered_at)
+BEGIN SELECT RAISE(ABORT, 'close this fact and add a new one'); END;
+CREATE TRIGGER conditions_no_delete BEFORE DELETE ON conditions
+BEGIN SELECT RAISE(ABORT, 'close this fact instead'); END;
+CREATE TRIGGER procedures_close_only BEFORE UPDATE ON procedures
+WHEN OLD.closed_at IS NOT NULL OR NEW.closed_at IS NULL
+  OR (OLD.id, OLD.person_id, OLD.name, OLD.side, OLD.done_on, OLD.hospital, OLD.device, OLD.device_serial, OLD.mri_note, OLD.source, OLD.document_id, OLD.on_page, OLD.entered_at)
+  IS NOT (NEW.id, NEW.person_id, NEW.name, NEW.side, NEW.done_on, NEW.hospital, NEW.device, NEW.device_serial, NEW.mri_note, NEW.source, NEW.document_id, NEW.on_page, NEW.entered_at)
+BEGIN SELECT RAISE(ABORT, 'close this fact and add a new one'); END;
+CREATE TRIGGER procedures_no_delete BEFORE DELETE ON procedures
+BEGIN SELECT RAISE(ABORT, 'close this fact instead'); END;
+CREATE TRIGGER questions_close_only BEFORE UPDATE ON questions
+WHEN OLD.closed_at IS NOT NULL OR NEW.closed_at IS NULL
+  OR (OLD.id, OLD.person_id, OLD.question, OLD.ask_whom, OLD.source, OLD.document_id, OLD.on_page, OLD.entered_at)
+  IS NOT (NEW.id, NEW.person_id, NEW.question, NEW.ask_whom, NEW.source, NEW.document_id, NEW.on_page, NEW.entered_at)
+BEGIN SELECT RAISE(ABORT, 'close this fact and add a new one'); END;
+CREATE TRIGGER questions_no_delete BEFORE DELETE ON questions
+BEGIN SELECT RAISE(ABORT, 'close this fact instead'); END;
+CREATE TRIGGER policies_close_only BEFORE UPDATE ON policies
+WHEN OLD.closed_at IS NOT NULL OR NEW.closed_at IS NULL
+  OR (OLD.id, OLD.person_id, OLD.insurer, OLD.policy_number, OLD.helpline, OLD.valid_to, OLD.source, OLD.document_id, OLD.on_page, OLD.entered_at)
+  IS NOT (NEW.id, NEW.person_id, NEW.insurer, NEW.policy_number, NEW.helpline, NEW.valid_to, NEW.source, NEW.document_id, NEW.on_page, NEW.entered_at)
+BEGIN SELECT RAISE(ABORT, 'close this fact and add a new one'); END;
+CREATE TRIGGER policies_no_delete BEFORE DELETE ON policies
+BEGIN SELECT RAISE(ABORT, 'close this fact instead'); END;
+CREATE TRIGGER directives_close_only BEFORE UPDATE ON directives
+WHEN OLD.closed_at IS NOT NULL OR NEW.closed_at IS NULL
+  OR (OLD.id, OLD.person_id, OLD.state, OLD.written_on, OLD.kept_at, OLD.source, OLD.document_id, OLD.on_page, OLD.entered_at)
+  IS NOT (NEW.id, NEW.person_id, NEW.state, NEW.written_on, NEW.kept_at, NEW.source, NEW.document_id, NEW.on_page, NEW.entered_at)
+BEGIN SELECT RAISE(ABORT, 'close this fact and add a new one'); END;
+CREATE TRIGGER directives_no_delete BEFORE DELETE ON directives
+BEGIN SELECT RAISE(ABORT, 'close this fact instead'); END;
+
+-- The allergy status follows the allergies.
+CREATE TRIGGER allergy_added AFTER INSERT ON allergies WHEN NEW.closed_at IS NULL
+BEGIN UPDATE people SET allergy_status = 'listed', allergy_status_source = NULL WHERE id = NEW.person_id; END;
+CREATE TRIGGER last_allergy_closed AFTER UPDATE OF closed_at ON allergies
+WHEN NOT EXISTS (SELECT 1 FROM allergies WHERE person_id = NEW.person_id AND closed_at IS NULL)
+BEGIN UPDATE people SET allergy_status = 'not asked', allergy_status_source = NULL WHERE id = NEW.person_id; END;
+CREATE TRIGGER allergy_status_agrees BEFORE UPDATE OF allergy_status, allergy_status_source ON people
+WHEN (NEW.allergy_status = 'listed') IS NOT EXISTS (SELECT 1 FROM allergies WHERE person_id = NEW.id AND closed_at IS NULL)
+  OR (NEW.allergy_status = 'none known' AND trim(coalesce(NEW.allergy_status_source, '')) = '')
+BEGIN SELECT RAISE(ABORT, 'the allergy status does not agree with the allergies'); END;
+CREATE TRIGGER paper_flags_no_update BEFORE UPDATE ON paper_flags
+BEGIN SELECT RAISE(ABORT, 'paper_flags is read-only'); END;
+CREATE TRIGGER paper_flags_no_delete BEFORE DELETE ON paper_flags
+BEGIN SELECT RAISE(ABORT, 'paper_flags is read-only'); END;

@@ -52,5 +52,6 @@ Label 10 real reports from at least 4 laboratories, about 300 rows, before readi
 8. A failed part leaves no rows.
 9. `confirmed_lab_results` has only rows of finished documents.
 10. The report prints no values.
+11. A row of `lab_flags` cannot be changed or deleted, also not with SQL.
 
 OPEN: which laboratories print pages that need more than 10 pages for each part. Measure the time and cost of the first real report.

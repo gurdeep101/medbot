@@ -1,7 +1,9 @@
 """All SQL lives here, so that the database can change later. Spec: architecture.md"""
 
 import json
+import os
 import sqlite3
+import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
@@ -10,19 +12,96 @@ from medbot.report import ReadRow
 from medbot.validation import check_document, check_medicines
 
 SCHEMA = Path(__file__).parents[2] / "schema" / "schema.sql"
+MIGRATIONS = SCHEMA.parent / "migrations"
+
+
+class DatabaseTooNew(Exception):
+    pass
+
+
+class MigrationFailed(Exception):
+    pass
 
 
 def connect(data_dir: Path, person_name: str = "Parent") -> sqlite3.Connection:
     data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     conn = sqlite3.connect(data_dir / "medbot.db", check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'people'").fetchone():
-        conn.executescript("BEGIN;" + SCHEMA.read_text(encoding="utf-8") + "COMMIT;")
-    if not conn.execute("SELECT 1 FROM people").fetchone():
-        with conn:
-            conn.execute("INSERT INTO people (name) VALUES (?)", (person_name,))
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        files = sorted((int(path.name.split("_")[0]), path) for path in MIGRATIONS.glob("*.sql"))
+        latest = files[-1][0] if files else 1
+        version = _version(conn)
+        if version > latest:
+            raise DatabaseTooNew(
+                f"The database has version {version}, but this app only knows version {latest}. Update the app."
+            )
+        is_new = not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'people'").fetchone()
+        if is_new:
+            conn.executescript("BEGIN;" + SCHEMA.read_text(encoding="utf-8") + "COMMIT;")
+        if version < latest:
+            if not is_new:
+                _copy_before_change(conn, data_dir / "backups", version)
+            _migrate(conn, [(number, path) for number, path in files if number > version])
+        if not conn.execute("SELECT 1 FROM people").fetchone():
+            with conn:
+                conn.execute("INSERT INTO people (name) VALUES (?)", (person_name,))
+    except BaseException:
+        conn.close()
+        raise
     return conn
+
+
+def _version(conn) -> int:
+    return conn.execute("PRAGMA user_version").fetchone()[0] or 1
+
+
+def _copy_before_change(conn, folder: Path, version: int) -> None:
+    folder.mkdir(exist_ok=True, mode=0o700)
+    # mkstemp makes the file readable only by the owner. The final name is given to a complete copy only.
+    handle, name = tempfile.mkstemp(prefix="unfinished-", dir=folder)
+    os.close(handle)
+    unfinished = Path(name)
+    try:
+        copy = sqlite3.connect(unfinished)
+        try:
+            conn.backup(copy)
+            copied_version = _version(copy)
+        finally:
+            copy.close()
+        # Another request may have changed the database since the version was read. It made its own copy.
+        if copied_version == version:
+            unfinished.replace(folder / f"medbot-v{version}-{datetime.now():%Y%m%d-%H%M%S}.db")
+    finally:
+        unfinished.unlink(missing_ok=True)
+
+
+def _migrate(conn, files: list[tuple[int, Path]]) -> None:
+    # Without autocommit, executescript would commit the open transaction before it starts.
+    conn.autocommit = True
+    conn.execute("PRAGMA foreign_keys = OFF")  # does nothing inside a transaction
+    try:
+        for number, path in files:
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                if _version(conn) < number:  # another request may have run it while this one waited
+                    conn.executescript(path.read_text(encoding="utf-8"))
+                    broken = conn.execute("PRAGMA foreign_key_check").fetchone()
+                    if broken:
+                        raise MigrationFailed(
+                            f"Change {number:03} was undone: a row in {broken['table']} points to a missing row "
+                            f"in {broken['parent']}."
+                        )
+                    conn.execute(f"PRAGMA user_version = {number}")
+                conn.execute("COMMIT")
+            except sqlite3.Error as error:
+                raise MigrationFailed(f"Change {number:03} was undone: {error}") from error
+            finally:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.autocommit = sqlite3.LEGACY_TRANSACTION_CONTROL
 
 
 def _now() -> str:

@@ -1,6 +1,8 @@
 """medbot serve | medbot report | medbot backup. Spec: architecture.md"""
 
 import argparse
+import signal
+import sqlite3
 import sys
 from getpass import getpass
 from pathlib import Path
@@ -27,6 +29,13 @@ def _report(settings: Settings, labels_path: Path, only: str | None) -> str:
     return format_report(build_report(labels, reads, documents_read))
 
 
+def _stop(number, frame) -> None:
+    """Closing the Terminal window must not skip the clean-up, which deletes an unencrypted copy."""
+    for each in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(each, signal.SIG_IGN)  # a second signal must not stop the clean-up
+    sys.exit(128 + number)
+
+
 def _backup(settings: Settings, target_dir: Path) -> str:
     print("Nobody can open the backup without this password. Write it on paper.")
     password = getpass("Password for the backup: ")
@@ -51,10 +60,17 @@ def main() -> None:
         uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
         return
     if args.command == "backup":
+        signal.signal(signal.SIGHUP, _stop)
+        signal.signal(signal.SIGTERM, _stop)
         try:
             print(_backup(settings, args.to))
-        except (BackupFailed, DatabaseTooNew, MigrationFailed) as error:
+        except (BackupFailed, DatabaseTooNew) as error:
             sys.exit(str(error))
+        except MigrationFailed as error:
+            sys.exit(f"{error} No backup was made. Add no records until this is fixed.")
+        except sqlite3.Error as error:
+            sys.exit(f"The backup was not recorded, so do not rely on it. The database gave an error: {error}. "
+                     "Stop the app and run the command again.")
         except OSError as error:
             sys.exit(f"The backup was not made: {error}. Solve this and run the command again.")
         return

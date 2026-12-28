@@ -188,6 +188,19 @@ def last_backup(conn) -> str | None:
     return conn.execute("SELECT max(made_at) FROM backups").fetchone()[0]
 
 
+def add_backup(conn, made_at: str, file_name: str) -> None:
+    with conn:
+        conn.execute("INSERT INTO backups (made_at, file_name) VALUES (?, ?)", (made_at, file_name))
+
+
+def copy_database(conn, path: Path) -> None:
+    copy = sqlite3.connect(path)
+    try:
+        conn.backup(copy)
+    finally:
+        copy.close()
+
+
 def documents(conn):
     return conn.execute(
         "SELECT d.*, p.name AS person_name, (SELECT status FROM extractions e WHERE e.document_id = d.id ORDER BY e.id DESC LIMIT 1) "

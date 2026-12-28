@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "fields.html" import inputs, comments %}
 {% block content %}
-<h1>{{ document.original_name }}</h1>
+<h1>{{ document.person_name }}: {{ document.original_name }}</h1>
 <div class="columns">
 <div class="original">
   {% if document.media_type == "application/pdf" %}
@@ -12,6 +12,14 @@
   <p><a href="/documents/{{ document.id }}/file" target="_blank">Open full size</a></p>
 </div>
 <div class="work">
+{% if others and not document.finished_at %}
+  <details class="box"><summary>This paper belongs to someone else</summary>
+    <form method="post" action="/documents/{{ document.id }}/person" autocomplete="off">
+      {% for p in others %}<label><input type="radio" name="person_id" value="{{ p.id }}" required> {{ p.name }}</label>{% endfor %}
+      <button>Move the paper</button>
+    </form>
+  </details>
+{% endif %}
 {% if failed %}
   <p class="warning">This document could not be read.</p>
   <form method="post" action="/documents/{{ document.id }}/extract"><button>Try reading it again</button></form>

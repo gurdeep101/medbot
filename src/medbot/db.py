@@ -23,6 +23,10 @@ class MigrationFailed(Exception):
     pass
 
 
+class NameTaken(Exception):
+    pass
+
+
 def connect(data_dir: Path, person_name: str = "Parent") -> sqlite3.Connection:
     data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     conn = sqlite3.connect(data_dir / "medbot.db", check_same_thread=False)
@@ -126,28 +130,101 @@ def read_rows(conn: sqlite3.Connection) -> tuple[list[ReadRow], set[str]]:
     return rows, set(names)
 
 
+def people(conn):
+    return conn.execute("SELECT * FROM people ORDER BY id").fetchall()
+
+
+def person(conn, person_id: int):
+    return conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
+
+
+def save_person(conn, person_id: int | None, values: dict) -> int:
+    """Add a person, or change one. Raises NameTaken."""
+    def same(name):  # SQLite ignores case only for A to Z
+        return " ".join(name.split()).casefold()
+
+    row = [values[k] for k in ("name", "date_of_birth", "sex", "blood_group", "blood_group_source")]
+    with conn:
+        # Check and write together: a double click must not add a person twice, as nobody can be deleted
+        conn.execute("BEGIN IMMEDIATE")
+        if any(p["id"] != person_id and same(p["name"]) == same(values["name"]) for p in people(conn)):
+            raise NameTaken
+        if person_id is None:
+            return conn.execute(
+                "INSERT INTO people (name, date_of_birth, sex, blood_group, blood_group_source) "
+                "VALUES (?, ?, ?, ?, ?)", row,
+            ).lastrowid
+        conn.execute(
+            "UPDATE people SET name = ?, date_of_birth = ?, sex = ?, blood_group = ?, blood_group_source = ? "
+            "WHERE id = ?", (*row, person_id),
+        )
+        return person_id
+
+
+def contacts(conn, person_id: int):
+    return conn.execute(
+        "SELECT * FROM contacts WHERE person_id = ? ORDER BY call_order, id", (person_id,)
+    ).fetchall()
+
+
+def add_contact(conn, person_id: int, values: dict) -> None:
+    with conn:
+        conn.execute(
+            "INSERT INTO contacts (person_id, name, relation, phone, call_order, decision_order) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (person_id, *(values[k] for k in ("name", "relation", "phone", "call_order", "decision_order"))),
+        )
+
+
+def remove_contact(conn, contact_id: int) -> int | None:
+    """The person whose contact it was, or None if there is no such contact."""
+    with conn:
+        row = conn.execute("SELECT person_id FROM contacts WHERE id = ?", (contact_id,)).fetchone()
+        conn.execute("DELETE FROM contacts WHERE id = ?", (contact_id,))
+    return row and row["person_id"]
+
+
+def last_backup(conn) -> str | None:
+    return conn.execute("SELECT max(made_at) FROM backups").fetchone()[0]
+
+
 def documents(conn):
     return conn.execute(
-        "SELECT d.*, (SELECT status FROM extractions e WHERE e.document_id = d.id ORDER BY e.id DESC LIMIT 1) "
-        "AS status FROM documents d ORDER BY d.id DESC"
+        "SELECT d.*, p.name AS person_name, (SELECT status FROM extractions e WHERE e.document_id = d.id ORDER BY e.id DESC LIMIT 1) "
+        "AS status FROM documents d JOIN people p ON p.id = d.person_id ORDER BY d.id DESC"
     ).fetchall()
 
 
 def document(conn, document_id: int):
-    return conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
+    return conn.execute(
+        "SELECT d.*, p.name AS person_name FROM documents d JOIN people p ON p.id = d.person_id WHERE d.id = ?",
+        (document_id,),
+    ).fetchone()
 
 
 def find_document(conn, sha256: str):
-    return conn.execute("SELECT * FROM documents WHERE sha256 = ?", (sha256,)).fetchone()
+    return conn.execute(
+        "SELECT d.*, p.name AS person_name FROM documents d JOIN people p ON p.id = d.person_id WHERE d.sha256 = ?",
+        (sha256,),
+    ).fetchone()
 
 
-def add_document(conn, original_name: str, sha256: str, media_type: str, storage_key: str) -> int:
+def add_document(
+    conn, person_id: int, original_name: str, sha256: str, media_type: str, storage_key: str
+) -> int:
     with conn:
         return conn.execute(
             "INSERT INTO documents (person_id, original_name, sha256, media_type, storage_key, uploaded_at) "
-            "VALUES ((SELECT min(id) FROM people), ?, ?, ?, ?, ?)",
-            (original_name, sha256, media_type, storage_key, _now()),
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (person_id, original_name, sha256, media_type, storage_key, _now()),
         ).lastrowid
+
+
+def move_document(conn, document_id: int, person_id: int) -> None:
+    with conn:
+        conn.execute(
+            "UPDATE documents SET person_id = ? WHERE id = ? AND finished_at IS NULL", (person_id, document_id)
+        )
 
 
 def successful_extraction(conn, document_id: int):

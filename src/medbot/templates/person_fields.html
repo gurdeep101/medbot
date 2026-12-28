@@ -1,0 +1,10 @@
+{% macro person_fields(values) %}
+<label>Name <input name="name" value="{{ values.name or '' }}" required></label>
+<label>Date of birth <input name="date_of_birth" value="{{ show_date(values.date_of_birth) }}" placeholder="such as 05 MAR 1960"></label>
+<label>Sex <select name="sex">
+  <option value="">not recorded</option>
+  {% for sex in ("female", "male", "other") %}<option{% if values.sex == sex %} selected{% endif %}>{{ sex }}</option>{% endfor %}
+</select></label>
+<label>Blood group, as the report writes it <input name="blood_group" value="{{ values.blood_group or '' }}"></label>
+<label>Report it was copied from <input name="blood_group_source" value="{{ values.blood_group_source or '' }}"></label>
+{% endmacro %}

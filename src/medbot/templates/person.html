@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "person_fields.html" import person_fields %}
+{% block content %}
+<h1>{{ person.name }}</h1>
+<p><a href="/medicines?person={{ person.id }}">Confirmed medicines of {{ person.name }}</a> | <a href="/">Upload a paper</a></p>
+<table>
+  <tr><th>Date of birth</th><td>{{ show_date(person.date_of_birth) or "not recorded" }}</td></tr>
+  <tr><th>Age</th><td>{{ "not recorded" if age is none else age }}</td></tr>
+  <tr><th>Sex</th><td>{{ person.sex or "not recorded" }}</td></tr>
+  <tr><th>Blood group</th><td>{{ person.blood_group or "not recorded" }}</td></tr>
+  <tr><th>Blood group copied from</th><td>{{ person.blood_group_source or "not recorded" }}</td></tr>
+</table>
+<details class="box"><summary>Change the details</summary>
+  <form method="post" action="/people/{{ person.id }}">{{ person_fields(person) }}<button>Save</button></form>
+</details>
+
+<h2>Contacts</h2>
+{% if contacts %}
+<table>
+  <tr><th>Call</th><th>Name</th><th>Relation</th><th>Phone</th><th>Decision order (counts only with a signed living will)</th><th></th></tr>
+  {% for c in contacts %}
+  <tr>
+    <td>{{ c.call_order }}</td><td>{{ c.name }}</td><td>{{ c.relation }}</td><td>{{ c.phone }}</td>
+    <td>{{ c.decision_order or "not recorded" }}</td>
+    <td><form method="post" action="/contacts/{{ c.id }}/remove"><button>Remove</button></form></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p>not recorded</p>{% endif %}
+<details class="box"><summary>Add a contact</summary>
+  <form method="post" action="/people/{{ person.id }}/contacts">
+    <label>Name <input name="name" required></label>
+    <label>Relation <input name="relation" placeholder="such as son or family doctor" required></label>
+    <label>Phone <input name="phone" type="tel" required></label>
+    <label>Calling order, from 1 <input name="call_order" type="number" min="1" max="999" required></label>
+    <label>Decision order, only for a person named in a living will <input name="decision_order" type="number" min="1" max="999"></label>
+    <button>Add</button>
+  </form>
+</details>
+
+<h2>Documents</h2>
+{% if documents %}
+<ul>{% for d in documents %}<li><a href="/documents/{{ d.id }}/review">{{ d.original_name }}</a>, uploaded {{ show_date(d.uploaded_at[:10]) }}</li>{% endfor %}</ul>
+{% else %}<p>No papers uploaded yet.</p>{% endif %}
+{% endblock %}

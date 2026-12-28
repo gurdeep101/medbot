@@ -2,8 +2,10 @@
 {% from "fields.html" import comments %}
 {% block content %}
 <h1>Confirmed medicines</h1>
-<p class="warning">This is what was confirmed on each prescription. It is <strong>not</strong> a list of what the parent takes today.</p>
-<table>
+<p class="warning">This is what was confirmed on each prescription. It is <strong>not</strong> a list of what a person takes today.</p>
+{% for person, rows in groups %}
+<h2>{{ person.name }}</h2>
+<table data-person="{{ person.id }}">
   <tr><th>Prescription date</th><th>Name</th><th>Strength</th><th>Frequency</th><th>Duration</th><th>Comments</th><th>Source</th></tr>
   {% for row in rows %}
   <tr data-action="{{ row.action }}">
@@ -14,6 +16,9 @@
     <td>{{ comments(row) }}</td>
     <td><a href="/documents/{{ row.document_id }}/review">{% if row.source_page %}page {{ row.source_page }}{% else %}added by you{% endif %}</a></td>
   </tr>
+  {% else %}
+  <tr><td colspan="7">not recorded</td></tr>
   {% endfor %}
 </table>
+{% endfor %}
 {% endblock %}

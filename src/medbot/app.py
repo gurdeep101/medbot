@@ -13,9 +13,11 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from medbot import db
+from medbot import db, people
 from medbot.config import Settings
+from medbot.dates import show_date, typed_date
 from medbot.extraction import ExtractionFailed, ExtractionResult, extract
+from medbot.forms import chosen_person
 from medbot.ingest import MAX_BYTES, UnsupportedFile, identify, prepare_for_reading
 from medbot.parsing import parse_indian_date, same_value
 from medbot.prompt import PROMPT_VERSION
@@ -78,26 +80,12 @@ def _count(text: str) -> int:
 
 
 def _document_date(text: str) -> str:
-    """Stored as year-month-day. All-number dates that could be read two ways are refused."""
-    text = text.strip()
-    if text.lower() == "unknown":
+    """Stored as year-month-day."""
+    if text.strip().lower() == "unknown":
         return "unknown"
-    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
-        try:
-            return date.fromisoformat(text).isoformat()
-        except ValueError:
-            pass
-    elif re.fullmatch(r"[0-9]{1,2}[ -][A-Za-z]+[.]?[ -][0-9]{4}", text) and (typed := parse_indian_date(text)):
+    if typed := typed_date(text):
         return typed.isoformat()
     raise HTTPException(400, "Type the date with the month in letters, such as 05 MAR 2026, or type unknown.")
-
-
-def show_date(stored: str | None) -> str:
-    """05 MAR 2026: a month in letters cannot be mistaken for the day."""
-    try:
-        return date.fromisoformat(stored).strftime("%d %b %Y").upper()
-    except (TypeError, ValueError):
-        return stored or ""
 
 
 def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAPI:
@@ -135,6 +123,9 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         link = f"/documents/{back.group(1)}/review" if back else "/"
         if request.url.path.startswith("/entries/"):
             link = request.headers.get("referer") or "/"
+        person = re.match(r"/people/[0-9]+", request.url.path)
+        if person and error.status_code != 404:
+            link = person.group()
         return page(request, "error.html", error.status_code, message=error.detail, back=link)
 
     def found(conn, document_id: int):
@@ -172,10 +163,12 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
 
     @app.get("/")
     def index(request: Request, conn=Depends(connection)):
-        return page(request, "index.html", documents=db.documents(conn))
+        return page(request, "index.html", documents=db.documents(conn), people=db.people(conn),
+                    last_backup=db.last_backup(conn))
 
     @app.post("/documents")
-    def upload(request: Request, file: UploadFile = File(...), conn=Depends(connection)):
+    def upload(file: UploadFile = File(...), person_id: str = Form(""), conn=Depends(connection)):
+        person = chosen_person(person_id, db.people(conn))
         data = file.file.read(MAX_BYTES + 1)
         try:
             media_type = identify(data)
@@ -184,13 +177,21 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
             raise HTTPException(400, str(error)) from None
         sha256 = hashlib.sha256(data).hexdigest()
         if existing := db.find_document(conn, sha256):
+            if existing["person_id"] != person:
+                raise HTTPException(409, f"This file is already filed for {existing['person_name']}. It was not stored again.")
             return back_to(existing["id"])
         key = f"files/{sha256}"
         path = settings.data_dir / key
         path.parent.mkdir(exist_ok=True, mode=0o700)
         path.write_bytes(data)
-        document_id = db.add_document(conn, file.filename or "unnamed", sha256, media_type, key)
+        document_id = db.add_document(conn, person, file.filename or "unnamed", sha256, media_type, key)
         run_reading(conn, db.document(conn, document_id))
+        return back_to(document_id)
+
+    @app.post("/documents/{document_id}/person")
+    def move(document_id: int, person_id: str = Form(""), conn=Depends(connection)):
+        open_document(conn, document_id)
+        db.move_document(conn, document_id, chosen_person(person_id, db.people(conn)))
         return back_to(document_id)
 
     @app.get("/documents/{document_id}/file")
@@ -221,7 +222,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
     def review_page(request: Request, document_id: int, conn=Depends(connection)):
         document = found(conn, document_id)
         extraction = db.successful_extraction(conn, document_id)
-        context = {"document": document, "failed": extraction is None, "fields": FIELDS}
+        context = {"document": document, "failed": extraction is None, "fields": FIELDS,
+                   "others": [p for p in db.people(conn) if p["id"] != document["person_id"]]}
         if extraction is not None and document["medicine_count"] is not None:
             entries = [entry(conn, m) for m in db.medicines(conn, extraction["id"])]
             reading = db.json_reading(extraction)
@@ -285,7 +287,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         if kept != counted:
             raise HTTPException(409, f"You counted {counted} medicines and there are {kept} entries. Check the page.")
         db.finish(conn, document_id)
-        return RedirectResponse("/medicines", status_code=303)
+        return RedirectResponse(f"/medicines?person={document['person_id']}", status_code=303)
 
     def entry_for(conn, medicine_id: int, allowed: tuple[str, ...]):
         medicine = db.medicine(conn, medicine_id)
@@ -328,7 +330,13 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         return back_to(medicine["document_id"])
 
     @app.get("/medicines")
-    def medicines(request: Request, conn=Depends(connection)):
-        return page(request, "medicines.html", rows=db.confirmed_medicines(conn))
+    def medicines(request: Request, person: str | None = None, conn=Depends(connection)):
+        shown = [p for p in db.people(conn) if person in (None, str(p["id"]))]
+        if not shown:
+            raise HTTPException(404, "There is no such person.")
+        rows = db.confirmed_medicines(conn)
+        groups = [(p, [row for row in rows if row["person_id"] == p["id"]]) for p in shown]
+        return page(request, "medicines.html", groups=groups)
 
+    people.add_routes(app, page, connection)
     return app
